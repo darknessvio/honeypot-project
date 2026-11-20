@@ -1,0 +1,12 @@
+{"time":"2026-11-20T14:03:20Z","source":"web","ip":"10.10.1.5","type":"http_request","data":{"method":"GET","path":"/phpmyadmin","query":"","userAgent":"Nikto/2.5","body":""}}
+{"time":"2026-11-20T14:03:21Z","source":"web","ip":"10.10.1.5","type":"http_request","data":{"method":"GET","path":"/.env","query":"","userAgent":"Nikto/2.5","body":""}}
+{"time":"2026-11-20T14:03:22Z","source":"web","ip":"10.10.1.5","type":"http_request","data":{"method":"GET","path":"/search","query":"q=' OR 1=1--","userAgent":"sqlmap/1.7","body":""}}
+{"time":"2026-11-20T14:03:23Z","source":"web","ip":"10.10.2.8","type":"http_request","data":{"method":"GET","path":"/search","query":"q=<script>alert(1)</script>","userAgent":"curl/8.0","body":""}}
+{"time":"2026-11-20T14:03:24Z","source":"web","ip":"10.10.3.9","type":"http_request","data":{"method":"GET","path":"/products","query":"file=../../etc/passwd","userAgent":"curl/8.0","body":""}}
+{"time":"2026-11-20T14:05:00Z","source":"web","ip":"10.10.4.2","type":"http_request","data":{"method":"POST","path":"/admin","query":"","userAgent":"Hydra","body":"user=admin&pass=1234"}}
+{"time":"2026-11-20T14:05:01Z","source":"web","ip":"10.10.4.2","type":"http_request","data":{"method":"POST","path":"/admin","query":"","userAgent":"Hydra","body":"user=admin&pass=admin"}}
+{"time":"2026-11-20T14:05:01Z","source":"web","ip":"10.10.4.2","type":"http_request","data":{"method":"POST","path":"/admin","query":"","userAgent":"Hydra","body":"user=admin&pass=password"}}
+{"time":"2026-11-20T14:10:02Z","source":"ssh","ip":"192.168.1.30","type":"ssh_login","data":{"username":"root","password":"123456","attempt":1,"success":false}}
+{"time":"2026-11-20T14:10:15Z","source":"ssh","ip":"192.168.1.30","type":"ssh_login","data":{"username":"root","password":"toor","attempt":2,"success":false}}
+{"time":"2026-11-20T14:10:30Z","source":"ssh","ip":"192.168.1.30","type":"ssh_login","data":{"username":"root","password":"admin123","attempt":3,"success":true}}
+{"time":"2026-11-20T14:10:40Z","source":"ssh","ip":"192.168.1.30","type":"ssh_command","data":{"username":"root","command":"cat /etc/passwd"}}

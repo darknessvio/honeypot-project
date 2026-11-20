@@ -1,0 +1,36 @@
+{
+  "totalEvents": 12,
+  "attackTypes": { "SQL Injection": 1, "XSS": 1, "Path Traversal": 1, "Sensitive File Probing": 1, "Scanning": 1, "Brute Force": 2, "SSH Command Execution": 1 },
+  "attackers": [
+    {
+      "ip": "10.10.1.5",
+      "score": 78,
+      "severity": "High",
+      "botOrHuman": "likely bot",
+      "attackTypes": ["SQL Injection", "Sensitive File Probing", "Scanning"],
+      "mitre": ["T1190", "T1595"],
+      "firstSeen": "2026-11-20T14:03:20Z",
+      "lastSeen": "2026-11-20T14:03:22Z",
+      "timeline": [
+        { "time": "2026-11-20T14:03:20Z", "type": "Scanning", "detail": "GET /phpmyadmin" },
+        { "time": "2026-11-20T14:03:21Z", "type": "Sensitive File Probing", "detail": "GET /.env" },
+        { "time": "2026-11-20T14:03:22Z", "type": "SQL Injection", "detail": "GET /search?q=' OR 1=1--" }
+      ]
+    },
+    {
+      "ip": "192.168.1.30",
+      "score": 55,
+      "severity": "Medium",
+      "botOrHuman": "likely human",
+      "attackTypes": ["Brute Force", "SSH Command Execution"],
+      "mitre": ["T1110", "T1059"],
+      "firstSeen": "2026-11-20T14:10:02Z",
+      "lastSeen": "2026-11-20T14:10:40Z",
+      "timeline": [
+        { "time": "2026-11-20T14:10:02Z", "type": "Brute Force", "detail": "SSH login attempt 1 failed" },
+        { "time": "2026-11-20T14:10:40Z", "type": "SSH Command Execution", "detail": "cat /etc/passwd" }
+      ]
+    }
+  ],
+  "recentEvents": []
+}
