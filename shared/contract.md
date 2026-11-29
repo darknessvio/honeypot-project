@@ -1,3 +1,5 @@
+
+
 # Shared contract (both teams must agree before changing anything here)
 
 ## Ports and binding
@@ -24,16 +26,64 @@ Types: `http_request`, `ssh_login`, `ssh_command`.
 
 ## Analysis output
 `analyze/analyze.js` exports:
-- `analyze(path)` -> object shaped like `shared/sample-stats.json`
-- `buildReport(stats)` -> Markdown string
+- `analyze(path)` -> stats object (below). Missing or empty file gives zeros, never an error. Results are cached until the file changes.
+- `analyzeEvents(arrayOfEvents)` -> same object, from events already in memory.
+- `buildReport(stats)` -> Markdown string.
 
-Dashboard backend calls these directly.
+`shared/sample-stats.json` is the real output for `data/sample-events-full.jsonl`. Build the dashboard against it.
 
-## Scoring rules (Person 4 fills this in)
-- Points per detection: TBD
-- Severity thresholds (Low / Medium / High / Critical): TBD
-- Bot vs human heuristics: TBD
+**Top level**
+
+| Field | Meaning |
+|---|---|
+| `generatedAt, totalEvents, skippedEvents, uniqueIps, benignVisitors, firstEvent, lastEvent` | Totals. `benignVisitors` = IPs with no attack detected |
+| `services` | `{web, ssh}` event counts |
+| `attackTypes` | Events per attack type (all 7 keys always present) |
+| `severityCounts` | Attackers per level: Critical, High, Medium, Low |
+| `botCounts` | Attackers: `bot`, `human`, `uncertain` |
+| `multiVectorAttackers, multiStageAttackers, compromisedAttackers` | How many attackers combined attack types / progressed through stages / logged in over SSH |
+| `mitreSummary` | `[{id, name, tactic, count}]` |
+| `eventsOverTime` | `[{time (minute), count}]`, last 60 minutes, for a line chart |
+| `topPaths, topUsernames, topPasswords` | Top lists with `count` |
+| `attackers` | Array, **highest risk first** (below) |
+| `recentEvents` | Last 20 raw events, newest first |
+
+**Each attacker**
+
+| Field | Meaning |
+|---|---|
+| `ip, score (0-100), severity, firstSeen, lastSeen` | Identity and risk |
+| `botOrHuman` (`likely bot` / `likely human` / `uncertain`), `botConfidence`, `botScore`, `botEvidence[]` | Heuristic guess with the reasons |
+| `attackTypes[]`, `detectionCounts{}`, `mitre[]` (IDs), `mitreDetails[]` | What it did |
+| `risk.factors[{label, points}]` | Why the score is what it is (show as a breakdown) |
+| `combined` | `multiVector`, `multiStage`, `tactics[]`, `chain[]`, `chainText`, `description` |
+| `stage`, `compromised`, `profile`, `summary`, `recommendation` | Behaviour analysis in plain words |
+| `behavior` | `eventCount, durationSeconds, requestsPerMinute, peakBurst10s, targets{web,ssh}, topPaths, userAgents, tools, loginAttempts, loginSucceeded, usernamesTried, passwordsTried, commands, commandCategories` |
+| `timeline[{time, type, detail, service}]` | Up to 100 entries. `type` is an attack type or `Activity`. `timelineTruncated` = entries left out |
+
+## Scoring rules (implemented in analyze.js)
+Risk score per attacker = sum of the points below, capped at 100. Every point appears in `risk.factors`.
+
+| Rule | Points |
+|---|---|
+| Scanning / Sensitive File Probing | 10 each |
+| XSS | 15 |
+| Path Traversal / Brute Force | 20 each |
+| SQL Injection / SSH Command Execution | 25 each |
+| Repetition of the same type | +1 per doubling of events, max +10 |
+| Combined attacks (several types) | +8 per extra type, max +24 |
+| Progression across stages (Reconnaissance, Initial Access, Credential Access, Execution) | +10 for 2 stages, +20 for 3 or more |
+| SSH login succeeded | +10, or +20 after failed attempts |
+| High-risk SSH commands (credential files, download, persistence, privilege escalation, destructive, reverse shell) | +15 per category, max +30 |
+| Known attack tool in user agent | +5 |
+
+**Severity:** Low 0-24, Medium 25-49, High 50-79, Critical 80-100.
+
+**Detections:** SQLi / XSS / traversal by patterns in path, query and body (decoded up to twice). Sensitive file probing by path (`.env`, backups, `.git`, `phpmyadmin`, `wp-*`, `robots.txt`...). Scanning = known scanner in the user agent, or 5 or more different non-site paths within 60 s. Brute force = 3 or more logins (web login forms or SSH) from one IP. SSH command execution = any command.
+
+**Bot vs human** (heuristic, not certainty): points for attack tools, scripted clients, bursts of actions, machine-speed or very regular timing, rapid SSH logins, pasted commands. Points against for browser user agents and human-like pauses. 3 or more = likely bot, -1 or less = likely human, otherwise uncertain.
 
 ## Safety rules
 - The fake site and fake SSH never run, read or save attacker input. They only log it and reply with fixed fake content.
 - No real files are served. No real commands are executed.
+
