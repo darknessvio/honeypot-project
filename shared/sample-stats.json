@@ -1,0 +1,115 @@
+{
+  "totalEvents": 42,
+  "attackTypes": {
+    "SQL Injection": 14,
+    "Scanning": 16,
+    "Brute Force": 8,
+    "XSS": 4
+  },
+  "attackers": [
+    {
+      "ip": "10.10.1.5",
+      "score": 85,
+      "severity": "High",
+      "botOrHuman": "likely bot",
+      "attackTypes": [
+        "SQL Injection",
+        "Scanning"
+      ],
+      "mitre": [
+        "T1190",
+        "T1595"
+      ],
+      "firstSeen": "2026-12-03T18:01:10Z",
+      "lastSeen": "2026-12-03T18:04:22Z",
+      "timeline": [
+        {
+          "time": "2026-12-03T18:01:10Z",
+          "type": "Scanning",
+          "detail": "GET /robots.txt"
+        },
+        {
+          "time": "2026-12-03T18:02:15Z",
+          "type": "Scanning",
+          "detail": "GET /.env"
+        },
+        {
+          "time": "2026-12-03T18:04:22Z",
+          "type": "SQL Injection",
+          "detail": "GET /search?q=OR 1=1"
+        }
+      ]
+    },
+    {
+      "ip": "192.168.1.30",
+      "score": 55,
+      "severity": "Medium",
+      "botOrHuman": "likely human",
+      "attackTypes": [
+        "Brute Force",
+        "SSH Command"
+      ],
+      "mitre": [
+        "T1110",
+        "T1059"
+      ],
+      "firstSeen": "2026-12-03T18:05:00Z",
+      "lastSeen": "2026-12-03T18:07:40Z",
+      "timeline": [
+        {
+          "time": "2026-12-03T18:05:00Z",
+          "type": "Brute Force",
+          "detail": "SSH login failed (root)"
+        },
+        {
+          "time": "2026-12-03T18:06:12Z",
+          "type": "Brute Force",
+          "detail": "SSH login accepted (root)"
+        },
+        {
+          "time": "2026-12-03T18:07:40Z",
+          "type": "SSH Command",
+          "detail": "cat /etc/passwd"
+        }
+      ]
+    }
+  ],
+  "recentEvents": [
+    {
+      "time": "2026-12-03T18:07:40Z",
+      "source": "ssh",
+      "ip": "192.168.1.30",
+      "type": "ssh_command",
+      "data": {
+        "username": "root",
+        "command": "cat /etc/passwd"
+      }
+    },
+    {
+      "time": "2026-12-03T18:04:22Z",
+      "source": "web",
+      "ip": "10.10.1.5",
+      "type": "http_request",
+      "data": {
+        "method": "GET",
+        "path": "/search",
+        "query": "q=OR 1=1",
+        "userAgent": "sqlmap/1.7",
+        "body": ""
+      }
+    },
+    {
+      "time": "2026-12-03T18:02:15Z",
+      "source": "web",
+      "ip": "10.10.1.5",
+      "type": "http_request",
+      "data": {
+        "method": "GET",
+        "path": "/.env",
+        "query": "",
+        "userAgent": "Nikto/2.1.6",
+        "body": ""
+      }
+    }
+  ]
+}
