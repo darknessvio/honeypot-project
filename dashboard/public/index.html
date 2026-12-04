@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Honeypot SOC Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Honeypot Threat Monitor</h1>
+      <p class="subtitle">Live Cyber Threat Detection &amp; Telemetry (Auto-refresh: 3s)</p>
+    </div>
+    <div class="actions">
+      <span id="last-updated" class="badge">Syncing...</span>
+      <a href="/report" class="btn">Download Report (.md)</a>
+    </div>
+  </header>
+
+  <!-- بطاقات الملخص -->
+  <section class="summary-grid">
+    <div class="card stat-card">
+      <span class="stat-label">Total Events</span>
+      <strong id="total-events" class="stat-value">0</strong>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">Unique Attackers</span>
+      <strong id="total-attackers" class="stat-value">0</strong>
+    </div>
+    <div class="card stat-card">
+      <span class="stat-label">High / Critical Threats</span>
+      <strong id="high-threats" class="stat-value danger-text">0</strong>
+    </div>
+  </section>
+
+  <!-- الرسوم البيانية (أنواع الهجمات ومستوى الخطورة) -->
+  <section class="charts-grid">
+    <div class="card">
+      <h2>Attack Types Breakdown</h2>
+      <div id="attack-types-chart" class="bar-list"></div>
+    </div>
+    <div class="card">
+      <h2>Severity Distribution</h2>
+      <div id="severity-chart" class="bar-list"></div>
+    </div>
+  </section>
+
+  <!-- جدول المهاجمين + الخط الزمني للمهاجم المختار -->
+  <section class="main-grid">
+    <div class="card">
+      <h2>Detected Attackers <small>(Click a row to inspect timeline)</small></h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>IP Address</th>
+              <th>Score</th>
+              <th>Severity</th>
+              <th>Profile</th>
+              <th>Attack Types</th>
+              <th>MITRE</th>
+            </tr>
+          </thead>
+          <tbody id="attackers-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="timeline-title">Attacker Timeline</h2>
+      <p id="timeline-hint" class="muted">Select an attacker from the table to view their step-by-step activity.</p>
+      <ul id="timeline-list" class="timeline"></ul>
+    </div>
+  </section>
+
+  <!-- سجل آخر الأحداث الخام -->
+  <section class="card">
+    <h2>Recent Raw Events (Latest 20)</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Source</th>
+            <th>IP</th>
+            <th>Event Type</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="recent-events-tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>

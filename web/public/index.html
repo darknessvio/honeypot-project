@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Repository of Remnants</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="site-header">
+    <h1>Repository of Remnants</h1>
+    <p class="tagline"><em>Fragments of knowledge, preserved.</em></p>
+    <nav>
+      <a href="/">Home</a> |
+      <a href="/login">Member Login</a>
+    </nav>
+  </header>
+
+  <section class="search-box">
+    <form action="/search" method="GET">
+      <input type="text" name="q" placeholder="Search manuscripts, books, papers..." required>
+      <button class="btn" type="submit">Search Archive</button>
+    </form>
+  </section>
+
+  <main class="grid">
+    <article class="card">
+      <h2>Cybersecurity</h2>
+      <p>Field guides, incident response notebooks, and decoy architecture manuals.</p>
+      <a class="btn" href="/section/cybersecurity">Browse Section</a>
+    </article>
+
+    <article class="card">
+      <h2>Classic Books</h2>
+      <p>Preserved public-domain editions: Frankenstein, Dracula, and The Time Machine.</p>
+      <a class="btn" href="/section/classic-books">Browse Section</a>
+    </article>
+
+    <article class="card">
+      <h2>Linux Documentation</h2>
+      <p>Filesystem hierarchy references, shell scripting basics, and permissions.</p>
+      <a class="btn" href="/section/linux-docs">Browse Section</a>
+    </article>
+
+    <article class="card">
+      <h2>Research Papers</h2>
+      <p>Technical reports by the Remnants Research Group on network telemetry.</p>
+      <a class="btn" href="/section/research-papers">Browse Section</a>
+    </article>
+  </main>
+</body>
+</html>

@@ -1,13 +1,17 @@
 {
   "name": "honeypot-project",
-  "version": "0.1.0",
-  "private": true,
-  "description": "Honeypot and Cyber Threat Detection System (Web and Network Programming)",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
   "scripts": {
     "web": "node web/web.js",
-    "ssh": "node ssh/ssh.js",
-    "logger": "node logger/logger.js",
-    "analyze": "node analyze/analyze.js data/events.jsonl",
     "dashboard": "node dashboard/dashboard.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }

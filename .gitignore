@@ -1,6 +1,3 @@
 node_modules/
 data/events.jsonl
 ssh/host.key
-ssh/host.key.pub
-report.md
-.DS_Store
