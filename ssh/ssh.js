@@ -36,8 +36,14 @@ function sendEvent(ip, type, data) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Content-Length': Buffer.byteLength(payload)
+        'Content-Length': Buffer.byteLength(payload),
+        'x-logger-token': process.env.LOGGER_TOKEN || 'change-me'
       }
+    });
+
+    req.on('response', function (res) {
+      if (res.statusCode >= 400) console.error('Logger rejected event:', res.statusCode);
+      res.resume();
     });
 
     req.on('error', function () {

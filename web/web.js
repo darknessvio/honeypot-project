@@ -52,12 +52,15 @@ app.use((req, res, next) => {
     },
   };
 
-  // إرسال الحدث للـ Logger وتجاهل الخطأ إذا لم يكن يعمل بعد
+  // إرسال الحدث للـ Logger
   fetch(LOGGER_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "x-logger-token": process.env.LOGGER_TOKEN || "change-me",
+    },
     body: JSON.stringify(eventPayload),
-  }).catch(() => {});
+  }).catch(e => console.error("Logger unreachable:", e.message));
 
   next();
 });
