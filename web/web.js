@@ -4,11 +4,12 @@ const path = require("path");
 const app = express();
 const PORT = 8080;
 const LOGGER_URL = "http://127.0.0.1:4000/event";
+const OPEN_LIBRARY_SEARCH = "https://openlibrary.org/search.json";
 
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
 
-// دالة تعقيم النصوص لمنع تنفيذ أي كود XSS حقيقي في المتصفح
+// دالة تعقيم النصوص لمنع تنفيذ كود XSS حقيقي في المتصفح مع تسجيل الهجوم كاملاً
 function escapeHtml(text) {
   return String(text || "")
     .replace(/&/g, "&amp;")
@@ -18,191 +19,273 @@ function escapeHtml(text) {
     .replace(/'/g, "&#039;");
 }
 
-// كتالوج المحتوى الثابت (Fixed Content) - شروحات ومقتطفات حقيقية آمنة
-const SECTIONS = {
+// إعدادات الأقسام الأربعة واستعلاماتها على Open Library API
+const SECTION_CONFIG = {
   cybersecurity: {
-    title: "Cybersecurity",
-    description: "Field guides, incident response notebooks, and decoy architecture manuals."
+    label: "Cybersecurity",
+    apiQuery: "network security cryptography",
+    subtitle: "Monographs on cryptography, intrusion detection, and network defense."
   },
   "classic-books": {
-    title: "Classic Books",
-    description: "Preserved public-domain editions: Frankenstein, Dracula, and The Time Machine."
+    label: "Classic Books",
+    apiQuery: "frankenstein dracula classic gothic novel",
+    subtitle: "Preserved public-domain literary works and historical manuscripts."
   },
   "linux-docs": {
-    title: "Linux Documentation",
-    description: "Filesystem hierarchy references, shell scripting basics, and permissions."
+    label: "Linux Docs",
+    apiQuery: "linux operating system unix programming",
+    subtitle: "Kernel architecture manuals, POSIX references, and shell handbooks."
   },
   "research-papers": {
-    title: "Research Papers",
-    description: "Technical reports by the Remnants Research Group on network telemetry."
+    label: "Research Papers",
+    apiQuery: "computer networks distributed systems",
+    subtitle: "Academic studies on network protocols, telemetry, and system architecture."
   }
 };
 
-const ARCHIVE_ITEMS = [
+// كتب احتياطية (Offline Fallback) في حال فصل الإنترنت داخل شبكة المعمل
+const FALLBACK_BOOKS = [
   {
-    id: "101",
-    section: "linux-docs",
-    title: "Linux Filesystem Hierarchy Standard (FHS) Guide",
-    author: "System Archive Maintainer",
-    year: "2024",
-    classification: "Public Reference",
-    summary: "Complete breakdown of core Linux directories (/etc, /var, /bin, /usr, /proc) and where critical configuration files reside.",
-    content: `
-      <p>In Unix-like operating systems, every file and device is organized under a single unified tree starting at the root directory (<code>/</code>).</p>
-      <ul>
-        <li><strong>/etc:</strong> System-wide configuration files such as <code>/etc/passwd</code> (user account metadata), <code>/etc/hosts</code>, and network settings.</li>
-        <li><strong>/var/log:</strong> Dynamic system and authentication logs (<code>auth.log</code>, <code>syslog</code>) monitored during incident investigations.</li>
-        <li><strong>/bin &amp; /usr/bin:</strong> Essential user command binaries like <code>ls</code>, <code>cat</code>, <code>grep</code>, and <code>bash</code>.</li>
-        <li><strong>/proc:</strong> Virtual filesystem exposing real-time kernel and running process information.</li>
-      </ul>
-    `
-  },
-  {
-    id: "102",
-    section: "linux-docs",
-    title: "Linux File Permissions & Ownership (chmod / chown)",
-    author: "System Archive Maintainer",
-    year: "2024",
-    classification: "Public Reference",
-    summary: "Understanding read (4), write (2), and execute (1) octal permission bits and securing sensitive server files.",
-    content: `
-      <p>Linux controls file access across three levels: <strong>Owner (u)</strong>, <strong>Group (g)</strong>, and <strong>Others (o)</strong>.</p>
-      <ul>
-        <li><strong>Octal Values:</strong> Read = 4, Write = 2, Execute = 1. Combining them produces standard masks like <code>755</code> (rwxr-xr-x) for scripts and <code>600</code> (rw-------) for private keys.</li>
-        <li><strong>Changing Permissions:</strong> Use <code>chmod 600 ~/.ssh/id_rsa</code> to restrict private SSH key access strictly to the owner.</li>
-        <li><strong>Changing Ownership:</strong> Use <code>chown root:root /etc/shadow</code> to ensure critical credential stores remain owned by root.</li>
-      </ul>
-    `
-  },
-  {
-    id: "201",
-    section: "cybersecurity",
-    title: "Deception Architecture: How Honeypots Capture Threat Telemetry",
-    author: "Remnants Security Lab",
-    year: "2025",
-    classification: "Restricted Monograph",
-    summary: "Architectural overview of low-interaction web and SSH decoys used to detect automated scanners and credential brute-forcing.",
-    content: `
-      <p>A <strong>honeypot</strong> is an isolated decoy resource designed to resemble legitimate infrastructure while silently logging every interaction.</p>
-      <ul>
-        <li><strong>Zero Legitimate Traffic:</strong> Because real users have no business accessing decoy endpoints (such as <code>/.env</code> or fake admin panels), every connection is high-signal telemetry.</li>
-        <li><strong>Bot vs. Human Profiling:</strong> Automated tools like Nikto, SQLMap, and Hydra leave distinct User-Agent signatures and rapid request bursts, whereas human operators exhibit irregular typing delays.</li>
-        <li><strong>MITRE ATT&amp;CK Mapping:</strong> Logged actions map directly to tactics such as Active Scanning (T1595), Exploit Public-Facing Application (T1190), and Brute Force (T1110).</li>
-      </ul>
-    `
-  },
-  {
-    id: "202",
-    section: "cybersecurity",
-    title: "Incident Response Field Notebook: Triage & Log Correlation",
-    author: "Remnants Security Lab",
-    year: "2025",
-    classification: "Internal Field Guide",
-    summary: "Step-by-step checklist for isolating suspicious source IPs, analyzing HTTP payloads, and building attack timelines.",
-    content: `
-      <p>Effective incident triage requires reconstructing the chronological sequence of events across network and application logs.</p>
-      <ul>
-        <li><strong>Step 1 — Identification:</strong> Flag anomalous HTTP status patterns (spikes in <code>401</code> or <code>403</code> responses) and SQL/XSS payloads in query strings.</li>
-        <li><strong>Step 2 — Correlation:</strong> Group events by source IP address to link reconnaissance probes (<code>/robots.txt</code>) with subsequent exploitation attempts.</li>
-        <li><strong>Step 3 — Containment &amp; Reporting:</strong> Block confirmed malicious IPs at the host firewall and export structured Markdown incident summaries.</li>
-      </ul>
-    `
-  },
-  {
-    id: "301",
+    id: "OL45804W",
     section: "classic-books",
-    title: "Frankenstein; or, The Modern Prometheus (1818) — Excerpt",
+    sectionLabel: "Classic Books",
+    title: "Frankenstein; or, The Modern Prometheus",
     author: "Mary Shelley",
     year: "1818",
-    classification: "Public Domain Edition",
-    summary: "Preserved opening chapter excerpt from Mary Shelley's classic gothic novel.",
-    content: `
-      <p><em>Letter I — To Mrs. Saville, England (St. Petersburgh, Dec. 11th, 17—)</em></p>
-      <p>"You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings. I arrived here yesterday, and my first task is to assure my dear sister of my welfare and increasing confidence in the success of my undertaking."</p>
-      <p>"I am already far north of London, and as I walk in the streets of Petersburgh, I feel a cold northern breeze play upon my cheeks, which braces my nerves and fills me with delight."</p>
-    `
+    editions: 412,
+    subjects: ["Gothic Fiction", "Science Fiction", "Classic Literature"],
+    summary: "Complete 1818 text preserved from Open Library archival editions. Full EPUB and annotated PDF available to verified archive researchers."
   },
   {
-    id: "302",
+    id: "OL85892W",
     section: "classic-books",
-    title: "Dracula (1897) — Jonathan Harker's Journal Excerpt",
+    sectionLabel: "Classic Books",
+    title: "Dracula",
     author: "Bram Stoker",
     year: "1897",
-    classification: "Public Domain Edition",
-    summary: "Preserved manuscript transcription from Chapter I of Bram Stoker's Dracula.",
-    content: `
-      <p><em>3 May. Bistritz.</em> — "Left Munich at 8:35 P.M., on 1st May, arriving at Vienna early next morning; should have arrived at 6:46, but train was an hour late. Buda-Pesth seems a wonderful place, from the glimpse which I got of it from the train and the little I could walk through the streets."</p>
-      <p>"The impression I had was that we were leaving the West and entering the East; the most western of splendid bridges over the Danube, which is here of noble width and depth, took us among the traditions of Turkish rule."</p>
-    `
+    editions: 389,
+    subjects: ["Vampires", "Gothic Horror", "Epistolary Novel"],
+    summary: "Transcribed epistolary manuscript from the 1897 Archibald Constable & Co. first edition."
   },
   {
-    id: "401",
-    section: "research-papers",
-    title: "Credential Stuffing & SSH Brute-Force Patterns on Exposed Ports",
-    author: "Remnants Research Group",
-    year: "2026",
-    classification: "Research Paper #RRG-09",
-    summary: "Empirical analysis of dictionary attacks targeting root accounts over non-standard SSH ports.",
-    content: `
-      <p><strong>Abstract:</strong> Automated credential-testing bots continuously scan IPv4 ranges for open SSH daemons. Over 78% of initial authentication attempts target the <code>root</code> or <code>admin</code> accounts using top-100 leaked password dictionaries within the first 5 seconds of connection.</p>
-      <p><strong>Conclusion:</strong> Recording failed authentication sequences alongside post-login shell commands provides complete visibility into automated malware staging scripts.</p>
-    `
+    id: "OL27482W",
+    section: "cybersecurity",
+    sectionLabel: "Cybersecurity",
+    title: "Applied Cryptography: Protocols, Algorithms, and Source Code",
+    author: "Bruce Schneier",
+    year: "1994",
+    editions: 28,
+    subjects: ["Cryptography", "Computer Security", "Encryption Protocols"],
+    summary: "Comprehensive reference covering symmetric ciphers, public-key infrastructure, and cryptographic hash functions."
   },
   {
-    id: "402",
+    id: "OL5735363W",
+    section: "cybersecurity",
+    sectionLabel: "Cybersecurity",
+    title: "Secrets and Lies: Digital Security in a Networked World",
+    author: "Bruce Schneier",
+    year: "2000",
+    editions: 19,
+    subjects: ["Network Security", "Threat Modeling", "Risk Analysis"],
+    summary: "Analysis of threat actors, attack trees, and defensive monitoring architectures."
+  },
+  {
+    id: "OL1812594W",
+    section: "linux-docs",
+    sectionLabel: "Linux Docs",
+    title: "The Linux Programming Interface",
+    author: "Michael Kerrisk",
+    year: "2010",
+    editions: 14,
+    subjects: ["Linux Kernel", "POSIX", "Systems Programming"],
+    summary: "Definitive guide to Linux system calls, file permissions, processes, sockets, and IPC mechanisms."
+  },
+  {
+    id: "OL1168083W",
+    section: "linux-docs",
+    sectionLabel: "Linux Docs",
+    title: "UNIX Network Programming",
+    author: "W. Richard Stevens",
+    year: "1990",
+    editions: 34,
+    subjects: ["Sockets API", "TCP/IP", "UNIX Systems"],
+    summary: "Foundational manual on client-server socket architecture, daemon processes, and network I/O."
+  },
+  {
+    id: "OL151411W",
     section: "research-papers",
-    title: "Passive Fingerprinting of Automated Web Vulnerability Scanners",
-    author: "Remnants Research Group",
-    year: "2026",
-    classification: "Research Paper #RRG-12",
-    summary: "Behavioral heuristics for distinguishing scripted directory enumeration from human browsing.",
-    content: `
-      <p><strong>Abstract:</strong> Directory brute-forcers (such as Gobuster and Nikto) request sensitive paths (<code>/.env</code>, <code>/backup.zip</code>, <code>/phpmyadmin</code>) at rates exceeding 10 requests per second while omitting static asset requests.</p>
-      <p><strong>Conclusion:</strong> Combining inter-request timing variance with HTTP header inspection achieves high accuracy in classifying automated bots versus human analysts.</p>
-    `
+    sectionLabel: "Research Papers",
+    title: "Computer Networks",
+    author: "Andrew S. Tanenbaum",
+    year: "1981",
+    editions: 65,
+    subjects: ["Network Protocols", "TCP/IP Stack", "Routing"],
+    summary: "Reference volume examining physical, data-link, network, transport, and application layer protocols."
+  },
+  {
+    id: "OL262421W",
+    section: "research-papers",
+    sectionLabel: "Research Papers",
+    title: "Structure and Interpretation of Computer Programs",
+    author: "Harold Abelson & Gerald Jay Sussman",
+    year: "1984",
+    editions: 47,
+    subjects: ["Computer Science", "Abstraction", "Compilers"],
+    summary: "Classic MIT text on computational processes, data abstraction, and symbolic evaluation."
   }
 ];
 
-// قالب موحد لكل الصفحات بنفس ثيم الأرشيف القديم
-function renderLayout(title, bodyContent) {
+// تخزين مؤقت في الذاكرة (Cache) لسرعة الاستجابة وحماية السيرفر من Rate Limits
+const CACHE_TTL_MS = 10 * 60 * 1000; // 10 دقائق
+const QUERY_CACHE = new Map();
+const BOOK_BY_ID = new Map();
+
+for (const book of FALLBACK_BOOKS) {
+  BOOK_BY_ID.set(book.id, book);
+}
+
+// تحويل نتيجة Open Library إلى شكل موحد لبطاقات الأرشيف
+function normalizeOpenLibraryDoc(doc, sectionKey = "research-papers") {
+  const rawKey = String(doc.key || "");
+  const cleanId = rawKey.replace("/works/", "").replace(/[^a-zA-Z0-9_-]/g, "") || `OL${Math.floor(Math.random() * 900000)}W`;
+  const sectionLabel = SECTION_CONFIG[sectionKey]?.label || "Archive Collection";
+  const authors = Array.isArray(doc.author_name) && doc.author_name.length > 0
+    ? doc.author_name.slice(0, 2).join(", ")
+    : "Unknown Archivist";
+  const subjects = Array.isArray(doc.subject) && doc.subject.length > 0
+    ? doc.subject.slice(0, 4)
+    : [sectionLabel, "Digital Archive", "Open Library"];
+
+  const normalized = {
+    id: cleanId,
+    section: sectionKey,
+    sectionLabel,
+    title: doc.title || "Untitled Manuscript",
+    author: authors,
+    year: doc.first_publish_year ? String(doc.first_publish_year) : "n.d.",
+    editions: doc.edition_count || 1,
+    subjects,
+    summary: `Cataloged in Open Library under work identifier ${cleanId} (${doc.edition_count || 1} preserved editions). Full digital scan and raw metadata require researcher authentication.`
+  };
+
+  BOOK_BY_ID.set(cleanId, normalized);
+  return normalized;
+}
+
+// جلب الكتب من Open Library API مع Cache و Fallback تلقائي
+async function fetchBooksFromOpenLibrary(query, sectionKey = "research-papers", limit = 8) {
+  const cacheKey = `${sectionKey}::${query.toLowerCase()}::${limit}`;
+  const cached = QUERY_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < CACHE_TTL_MS) {
+    return { books: cached.books, live: cached.live };
+  }
+
+  try {
+    const url = `${OPEN_LIBRARY_SEARCH}?q=${encodeURIComponent(query)}&limit=${limit}&fields=key,title,author_name,first_publish_year,subject,edition_count`;
+    const response = await fetch(url, {
+      headers: { "User-Agent": "RepositoryOfRemnants-AcademicArchive/1.0" },
+      signal: AbortSignal.timeout(4500)
+    });
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    const docs = Array.isArray(data.docs) ? data.docs : [];
+
+    if (docs.length > 0) {
+      const books = docs.map((doc) => normalizeOpenLibraryDoc(doc, sectionKey));
+      QUERY_CACHE.set(cacheKey, { books, live: true, timestamp: Date.now() });
+      return { books, live: true };
+    }
+  } catch (_) {
+    // في حالة انقطاع الإنترنت أو بطء الشبكة ننتقل للنسخة الاحتياطية فوراً
+  }
+
+  const lowerQ = query.toLowerCase();
+  let fallback = FALLBACK_BOOKS.filter((b) => b.section === sectionKey);
+  if (fallback.length === 0) {
+    fallback = FALLBACK_BOOKS.filter(
+      (b) =>
+        b.title.toLowerCase().includes(lowerQ) ||
+        b.author.toLowerCase().includes(lowerQ) ||
+        b.subjects.some((s) => s.toLowerCase().includes(lowerQ))
+    );
+  }
+  if (fallback.length === 0) fallback = FALLBACK_BOOKS.slice(0, limit);
+
+  QUERY_CACHE.set(cacheKey, { books: fallback, live: false, timestamp: Date.now() });
+  return { books: fallback, live: false };
+}
+
+// توليد بطاقة كتاب بأسلوب Standard Ebooks
+function renderBookCard(book) {
+  return `
+    <article class="book-item">
+      <a class="book-cover" href="/item/${escapeHtml(book.id)}">
+        <span class="cover-imprint">${escapeHtml(book.sectionLabel)}</span>
+        <h3 class="cover-title">${escapeHtml(book.title)}</h3>
+        <span class="cover-ornament">&#10022; &#10022; &#10022;</span>
+        <div class="cover-author-band">${escapeHtml(book.author)}</div>
+      </a>
+      <div class="book-meta">
+        <span class="book-call-no">CALL NO. ${escapeHtml(book.id)} &bull; ${escapeHtml(book.year)}</span>
+        <p class="book-subjects">${escapeHtml(book.subjects.join(", "))}</p>
+        <div class="book-actions">
+          <a class="btn" href="/item/${escapeHtml(book.id)}">Inspect Volume</a>
+        </div>
+      </div>
+    </article>`;
+}
+
+// قالب HTML الموحد لكل صفحات الأرشيف
+function renderPage(title, activeNav, contentHtml) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>${escapeHtml(title)} - Repository of Remnants</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(title)} — Repository of Remnants</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header id="site-header">
+    <span class="archive-badge">Open Library Federated Catalog &bull; Est. 1998</span>
     <h1>Repository of Remnants</h1>
-    <p class="tagline"><em>Fragments of knowledge, preserved.</em></p>
-    <nav>
-      <a href="/">Home</a> |
-      <a href="/section/cybersecurity">Cybersecurity</a> |
-      <a href="/section/classic-books">Classic Books</a> |
-      <a href="/section/linux-docs">Linux Docs</a> |
-      <a href="/section/research-papers">Research Papers</a> |
-      <a href="/login">Member Login</a>
+    <p class="tagline">Fragments of knowledge, preserved in curated public-domain &amp; technical editions.</p>
+    <nav class="main-nav">
+      <a href="/" class="${activeNav === "home" ? "active" : ""}">Catalog</a>
+      <a href="/section/cybersecurity" class="${activeNav === "cybersecurity" ? "active" : ""}">Cybersecurity</a>
+      <a href="/section/classic-books" class="${activeNav === "classic-books" ? "active" : ""}">Classic Books</a>
+      <a href="/section/linux-docs" class="${activeNav === "linux-docs" ? "active" : ""}">Linux Docs</a>
+      <a href="/section/research-papers" class="${activeNav === "research-papers" ? "active" : ""}">Research Papers</a>
+      <a href="/login" class="${activeNav === "login" ? "active" : ""}">Member Login</a>
     </nav>
   </header>
 
-  <section class="search-box">
-    <form action="/search" method="GET">
-      <input type="text" name="q" placeholder="Search manuscripts, Linux guides, books..." required>
-      <button class="btn" type="submit">Search Archive</button>
+  <section class="catalog-toolbar">
+    <div class="filter-pills">
+      <a class="pill" href="/">Featured Volumes</a>
+      <a class="pill ${activeNav === "cybersecurity" ? "active" : ""}" href="/section/cybersecurity">Cybersecurity</a>
+      <a class="pill ${activeNav === "classic-books" ? "active" : ""}" href="/section/classic-books">Classic Books</a>
+      <a class="pill ${activeNav === "linux-docs" ? "active" : ""}" href="/section/linux-docs">Linux Docs</a>
+      <a class="pill ${activeNav === "research-papers" ? "active" : ""}" href="/section/research-papers">Research Papers</a>
+    </div>
+    <form class="search-form" action="/search" method="GET">
+      <input type="text" name="q" placeholder="Search Open Library books, authors, ISBN..." required>
+      <button class="btn" type="submit">Search</button>
     </form>
   </section>
 
-  ${bodyContent}
+  ${contentHtml}
 
-  <footer style="margin-top: 36px; padding-top: 14px; border-top: 1px solid #4d3f2a; font-size: 0.9em; color: #a8997e;">
-    Repository of Remnants Digital Archive &bull; <a href="/admin">Staff Portal</a>
+  <footer id="site-footer">
+    <span>Repository of Remnants &bull; Powered by Open Library API</span>
+    <span><a href="/admin">Archivist Portal</a> &bull; <a href="/robots.txt">Index Policy</a></span>
   </footer>
 </body>
 </html>`;
 }
 
-// Middleware لتسجيل كل طلب وإرساله إلى Logger (Component 2)
+// Middleware لتسجيل جميع الطلبات وإرسالها إلى Logger (Component 2)
 app.use((req, res, next) => {
   if (req.path === "/style.css") return next();
 
@@ -246,60 +329,109 @@ app.use((req, res, next) => {
 // تقديم الملفات الثابتة (index.html و style.css)
 app.use(express.static(path.join(__dirname, "public")));
 
-// 1. صفحات الأقسام (تعرض العناصر الحقيقية الخاصة بكل قسم)
-app.get("/section/:name", (req, res) => {
+// API داخلي للصفحة الرئيسية يجلب أحدث الكتب من Open Library للأقسام الأربعة
+app.get("/api/books", async (req, res) => {
+  const [cyber, classic, linux, research] = await Promise.all([
+    fetchBooksFromOpenLibrary(SECTION_CONFIG.cybersecurity.apiQuery, "cybersecurity", 2),
+    fetchBooksFromOpenLibrary(SECTION_CONFIG["classic-books"].apiQuery, "classic-books", 2),
+    fetchBooksFromOpenLibrary(SECTION_CONFIG["linux-docs"].apiQuery, "linux-docs", 2),
+    fetchBooksFromOpenLibrary(SECTION_CONFIG["research-papers"].apiQuery, "research-papers", 2)
+  ]);
+
+  const combined = [
+    ...classic.books.slice(0, 2),
+    ...cyber.books.slice(0, 2),
+    ...linux.books.slice(0, 2),
+    ...research.books.slice(0, 2)
+  ];
+
+  res.json({
+    source: "openlibrary.org",
+    count: combined.length,
+    books: combined
+  });
+});
+
+// 1. صفحات الأقسام (تجلب كتباً حقيقية من Open Library حسب القسم)
+app.get("/section/:name", async (req, res) => {
   const rawName = req.params.name;
   const safeName = escapeHtml(rawName);
-  const sectionInfo = SECTIONS[rawName];
-  const items = ARCHIVE_ITEMS.filter((item) => item.section === rawName);
+  const config = SECTION_CONFIG[rawName];
 
-  if (!sectionInfo || items.length === 0) {
+  if (!config) {
     return res.send(
-      renderLayout(
+      renderPage(
         `Section: ${safeName}`,
+        "",
         `<main class="card">
-          <h2>Archive Section: ${safeName}</h2>
-          <p>No public manuscripts found under this directory path.</p>
-          <a class="btn" href="/">Return to Archive</a>
+          <h2>Directory Path: /${safeName}</h2>
+          <p>No public collection is mounted at this archive path.</p>
+          <a class="btn" href="/">Return to Catalog</a>
         </main>`
       )
     );
   }
 
-  const cardsHtml = items
-    .map(
-      (item) => `
-      <article class="card">
-        <small>${escapeHtml(item.classification)} &bull; ${escapeHtml(item.year)}</small>
-        <h3>${escapeHtml(item.title)}</h3>
-        <p>${escapeHtml(item.summary)}</p>
-        <a class="btn" href="/item/${escapeHtml(item.id)}">Read Manuscript</a>
-      </article>`
-    )
-    .join("");
+  const { books, live } = await fetchBooksFromOpenLibrary(config.apiQuery, rawName, 8);
+  const gridHtml = books.map(renderBookCard).join("");
 
   res.send(
-    renderLayout(
-      sectionInfo.title,
-      `<h2>${escapeHtml(sectionInfo.title)}</h2>
-       <p>${escapeHtml(sectionInfo.description)}</p>
-       <main class="grid">${cardsHtml}</main>`
+    renderPage(
+      config.label,
+      rawName,
+      `<div class="section-header">
+        <div>
+          <h2>${escapeHtml(config.label)}</h2>
+          <p style="margin: 4px 0 0; color: var(--text-muted);">${escapeHtml(config.subtitle)}</p>
+        </div>
+        <span class="source-tag">${live ? "Open Library Live API" : "Archive Cache"} &bull; ${books.length} volumes</span>
+      </div>
+      <main class="book-grid">${gridHtml}</main>`
     )
   );
 });
 
-// 2. صفحة قراءة المقال أو الوثيقة كاملة + زر إغراء التحميل
-app.get("/item/:id", (req, res) => {
-  const safeId = escapeHtml(req.params.id);
-  const item = ARCHIVE_ITEMS.find((entry) => entry.id === req.params.id);
+// 2. صفحة تفاصيل الكتاب الواحد (/item/:id) + زر إغراء التحميل
+app.get("/item/:id", async (req, res) => {
+  const rawId = req.params.id;
+  const safeId = escapeHtml(rawId);
+  let book = BOOK_BY_ID.get(rawId);
 
-  if (!item) {
+  // إذا طُلب معرف Open Library مباشر غير موجود في الذاكرة نحاول جلبه من Open Library Works API
+  if (!book && /^OL\d+W$/i.test(rawId)) {
+    try {
+      const workRes = await fetch(`https://openlibrary.org/works/${rawId}.json`, {
+        signal: AbortSignal.timeout(4000)
+      });
+      if (workRes.ok) {
+        const workData = await workRes.json();
+        const desc = typeof workData.description === "string"
+          ? workData.description
+          : workData.description?.value || "Preserved digital edition indexed from Open Library.";
+        book = {
+          id: rawId,
+          section: "classic-books",
+          sectionLabel: "Open Library Work",
+          title: workData.title || `Archive Work ${rawId}`,
+          author: "Open Library Contributor",
+          year: workData.first_publish_date || "Preserved Edition",
+          editions: 1,
+          subjects: Array.isArray(workData.subjects) ? workData.subjects.slice(0, 5) : ["Archival Record"],
+          summary: desc.slice(0, 420)
+        };
+        BOOK_BY_ID.set(rawId, book);
+      }
+    } catch (_) {}
+  }
+
+  if (!book) {
     return res.status(404).send(
-      renderLayout(
-        "Record Not Found",
+      renderPage(
+        `Record #${safeId}`,
+        "",
         `<main class="card">
-          <h2>Archive Record #${safeId}</h2>
-          <p>This manuscript is sealed or does not exist in the public index.</p>
+          <h2>Restricted Archive Record #${safeId}</h2>
+          <p>This manuscript identifier is sealed or requires staff clearance.</p>
           <a class="btn" href="/login">Sign in for Restricted Access</a>
         </main>`
       )
@@ -307,80 +439,94 @@ app.get("/item/:id", (req, res) => {
   }
 
   res.send(
-    renderLayout(
-      item.title,
-      `<main class="card">
-        <small>${escapeHtml(item.classification)} &bull; Author: ${escapeHtml(item.author)} (${escapeHtml(item.year)})</small>
-        <h2>${escapeHtml(item.title)}</h2>
-        <hr style="border-color: #4d3f2a;">
-        ${item.content}
-        <hr style="border-color: #4d3f2a; margin: 20px 0;">
-        <p><strong>Full Dataset &amp; Original PDF Attachment:</strong> Restricted to verified archive members.</p>
-        <a class="btn" href="/login">Sign in to Download Full PDF</a>
-        &nbsp;
-        <a href="/section/${escapeHtml(item.section)}">&larr; Back to Section</a>
+    renderPage(
+      book.title,
+      book.section,
+      `<main class="volume-detail">
+        <div>
+          <div class="book-cover" style="min-height: 340px;">
+            <span class="cover-imprint">${escapeHtml(book.sectionLabel)}</span>
+            <h3 class="cover-title">${escapeHtml(book.title)}</h3>
+            <span class="cover-ornament">&#10022; &#10022; &#10022;</span>
+            <div class="cover-author-band">${escapeHtml(book.author)}</div>
+          </div>
+        </div>
+        <div class="volume-info">
+          <span class="book-call-no">OPEN LIBRARY WORK ID: ${escapeHtml(book.id)}</span>
+          <h2>${escapeHtml(book.title)}</h2>
+          <p style="color: var(--text-muted); margin-top: 0;">By <strong>${escapeHtml(book.author)}</strong></p>
+          <p>${escapeHtml(book.summary)}</p>
+
+          <table class="meta-table">
+            <tr><td>Collection</td><td>${escapeHtml(book.sectionLabel)}</td></tr>
+            <tr><td>First Published</td><td>${escapeHtml(book.year)}</td></tr>
+            <tr><td>Editions Indexed</td><td>${escapeHtml(String(book.editions))}</td></tr>
+            <tr><td>Subjects</td><td>${escapeHtml(book.subjects.join(" • "))}</td></tr>
+          </table>
+
+          <div class="download-box">
+            <p style="margin: 0 0 10px;"><strong>Full Unabridged EPUB / PDF &amp; Raw XML Scan:</strong> Available to registered researchers.</p>
+            <a class="btn btn-solid" href="/login">Sign in to Download EPUB / PDF</a>
+            &nbsp;
+            <a class="btn" href="/section/${escapeHtml(book.section)}">&larr; Back to ${escapeHtml(book.sectionLabel)}</a>
+          </div>
+        </div>
       </main>`
     )
   );
 });
 
-// 3. صفحة البحث (تبحث فعلياً في الكتالوج + تعقم الإدخال ضد XSS)
-app.get("/search", (req, res) => {
+// 3. صفحة البحث الحية عبر Open Library API (وتعقم الإدخال ضد XSS)
+app.get("/search", async (req, res) => {
   const rawQuery = String(req.query.q || "").trim();
   const safeQuery = escapeHtml(rawQuery);
-  const lowerQuery = rawQuery.toLowerCase();
 
-  const matches = lowerQuery
-    ? ARCHIVE_ITEMS.filter(
-        (item) =>
-          item.title.toLowerCase().includes(lowerQuery) ||
-          item.summary.toLowerCase().includes(lowerQuery) ||
-          item.content.toLowerCase().includes(lowerQuery) ||
-          item.author.toLowerCase().includes(lowerQuery)
+  if (!rawQuery) {
+    return res.send(
+      renderPage(
+        "Search Catalog",
+        "",
+        `<main class="card"><p>Enter a book title, author, or subject above to query Open Library.</p></main>`
       )
-    : [];
+    );
+  }
 
-  const resultsHtml =
-    matches.length > 0
-      ? `<div class="grid">${matches
-          .map(
-            (item) => `
-            <article class="card">
-              <small>${escapeHtml(item.classification)}</small>
-              <h3>${escapeHtml(item.title)}</h3>
-              <p>${escapeHtml(item.summary)}</p>
-              <a class="btn" href="/item/${escapeHtml(item.id)}">Open Record</a>
-            </article>`
-          )
-          .join("")}</div>`
-      : `<div class="card"><p>0 public records matched your query.</p></div>`;
+  const { books, live } = await fetchBooksFromOpenLibrary(rawQuery, "research-papers", 8);
+  const gridHtml = books.map(renderBookCard).join("");
 
   res.send(
-    renderLayout(
-      "Search Archive",
-      `<h2>Search Results</h2>
-       <p>Showing archive matches for: <strong>${safeQuery}</strong> (${matches.length} found)</p>
-       ${resultsHtml}`
+    renderPage(
+      `Search: ${safeQuery}`,
+      "",
+      `<div class="section-header">
+        <div>
+          <h2>Search Results for &ldquo;${safeQuery}&rdquo;</h2>
+          <p style="margin: 4px 0 0; color: var(--text-muted);">Showing ${books.length} matching records</p>
+        </div>
+        <span class="source-tag">${live ? "Open Library Search API" : "Local Fallback Index"}</span>
+      </div>
+      <main class="book-grid">${gridHtml}</main>`
     )
   );
 });
 
-// 4. تسجيل دخول الأعضاء (يفشل دائماً بـ 401 لتسجيل Brute Force)
+// 4. صفحة تسجيل دخول الأعضاء (يفشل دائماً بـ 401 لتسجيل محاولات Brute Force)
 app.get("/login", (req, res) => {
   res.send(
-    renderLayout(
+    renderPage(
       "Member Login",
-      `<main class="card" style="max-width: 440px;">
-        <h2>Member &amp; Researcher Login</h2>
-        <p>Authenticate to download full PDF manuscripts, raw datasets, and restricted papers.</p>
+      "login",
+      `<main class="card auth-card">
+        <h2>Researcher &amp; Member Login</h2>
+        <p style="color: var(--text-muted);">Sign in to download unabridged EPUB/PDF volumes and restricted datasets.</p>
         <form method="POST" action="/login">
-          <label>Username or Archive ID:<br>
-            <input type="text" name="username" placeholder="e.g. researcher01" required>
+          <label>Archive Username or Email:<br>
+            <input type="text" name="username" placeholder="researcher@remnants.org" required>
           </label><br><br>
           <label>Password:<br>
             <input type="password" name="password" placeholder="••••••••" required>
           </label><br><br>
-          <button class="btn" type="submit">Sign In</button>
+          <button class="btn btn-solid" type="submit">Sign In</button>
         </form>
       </main>`
     )
@@ -389,11 +535,12 @@ app.get("/login", (req, res) => {
 
 app.post("/login", (req, res) => {
   res.status(401).send(
-    renderLayout(
-      "Login Failed",
-      `<main class="card" style="max-width: 440px;">
+    renderPage(
+      "Authentication Failed",
+      "login",
+      `<main class="card auth-card">
         <h2>Authentication Failed</h2>
-        <p class="error">Invalid username or password. Access denied.</p>
+        <p class="error">Invalid researcher credentials. Access denied.</p>
         <a class="btn" href="/login">Try Again</a>
       </main>`
     )
@@ -403,11 +550,12 @@ app.post("/login", (req, res) => {
 // 5. لوحة الإدارة الوهمية /admin (تفشل دائماً بـ 403)
 app.get("/admin", (req, res) => {
   res.send(
-    renderLayout(
-      "Staff Administration",
-      `<main class="card" style="max-width: 440px;">
-        <h2>Staff Administration Portal</h2>
-        <p>Authorized archivists only. All authentication attempts are monitored.</p>
+    renderPage(
+      "Archivist Portal",
+      "",
+      `<main class="card auth-card">
+        <h2>Staff &amp; Archivist Administration</h2>
+        <p style="color: var(--text-muted);">Authorized catalog maintainers only. All sessions are audited.</p>
         <form method="POST" action="/admin">
           <label>Admin ID:<br>
             <input type="text" name="username" required>
@@ -415,7 +563,7 @@ app.get("/admin", (req, res) => {
           <label>Passphrase:<br>
             <input type="password" name="password" required>
           </label><br><br>
-          <button class="btn" type="submit">Authenticate</button>
+          <button class="btn btn-solid" type="submit">Authenticate</button>
         </form>
       </main>`
     )
@@ -424,23 +572,24 @@ app.get("/admin", (req, res) => {
 
 app.post("/admin", (req, res) => {
   res.status(403).send(
-    renderLayout(
+    renderPage(
       "Access Denied",
-      `<main class="card" style="max-width: 440px;">
+      "",
+      `<main class="card auth-card">
         <h2>Access Denied</h2>
-        <p class="error">Invalid staff credentials. Security event logged.</p>
+        <p class="error">Invalid staff credentials. Security incident recorded.</p>
         <a class="btn" href="/admin">Return</a>
       </main>`
     )
   );
 });
 
-// 6. الملفات الفخ المطلوبة (Bait Files)
+// 6. الملفات والمسارات الفخ المطلوبة (Bait Files)
 app.get("/.env", (req, res) => {
   res
     .type("text/plain")
     .send(
-      "APP_NAME=RepositoryOfRemnants\nDB_HOST=10.0.0.12\nDB_USER=archive_admin\nDB_PASS=Remnants_Fake_Pass_2026!\nSECRET_KEY=fake_secret_token_99182\n"
+      "APP_NAME=RepositoryOfRemnants\nOPENLIBRARY_ENDPOINT=https://openlibrary.org/search.json\nDB_HOST=10.0.0.12\nDB_USER=archive_admin\nDB_PASS=Remnants_Fake_Pass_2026!\nSECRET_KEY=fake_secret_token_99182\n"
     );
 });
 
@@ -456,22 +605,20 @@ app.get("/robots.txt", (req, res) => {
 });
 
 app.get("/phpmyadmin", (req, res) => {
-  res.send(`
-    <!DOCTYPE html>
-    <html lang="en">
-    <head><meta charset="UTF-8"><title>phpMyAdmin 5.2</title><link rel="stylesheet" href="/style.css"></head>
-    <body>
-      <main class="card" style="max-width: 440px;">
-        <h2>phpMyAdmin - Archive Database</h2>
+  res.send(
+    renderPage(
+      "phpMyAdmin 5.2",
+      "",
+      `<main class="card auth-card">
+        <h2>phpMyAdmin — Catalog Database</h2>
         <form method="POST" action="/phpmyadmin">
-          <label>Username: <input type="text" name="pma_username" value="root"></label><br><br>
-          <label>Password: <input type="password" name="pma_password"></label><br><br>
-          <button class="btn" type="submit">Go</button>
+          <label>Username:<br><input type="text" name="pma_username" value="root"></label><br><br>
+          <label>Password:<br><input type="password" name="pma_password"></label><br><br>
+          <button class="btn btn-solid" type="submit">Go</button>
         </form>
-      </main>
-    </body>
-    </html>
-  `);
+      </main>`
+    )
+  );
 });
 
 app.post("/phpmyadmin", (req, res) => {
@@ -479,5 +626,5 @@ app.post("/phpmyadmin", (req, res) => {
 });
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Fake Archive Site running on http://0.0.0.0:${PORT}`);
+  console.log(`Fake Archive Site (Open Library Edition) running on http://0.0.0.0:${PORT}`);
 });
