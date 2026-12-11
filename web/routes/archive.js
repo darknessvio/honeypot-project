@@ -7,6 +7,7 @@ const Item = require('../models/Item');
 const Section = require('../models/Section');
 const { ensureCsrfToken, requireCsrf, validateRequestInput } = require('../security');
 const { strictInput } = require('../strict-input');
+const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
 const PAGE_SIZE = 10;
@@ -135,10 +136,7 @@ router.get('/item/:slug', async (req, res) => {
   });
 });
 
-router.post('/item/:slug/bookmark', requireCsrf, async (req, res) => {
-  if (!res.locals.currentUser) {
-    return res.redirect(303, '/login');
-  }
+router.post('/item/:slug/bookmark', requireLogin, requireCsrf, async (req, res) => {
   const item = await Item.findOne({
     slug: req.params.slug,
     access: mongoose.trusted({ $ne: 'restricted' }),
@@ -151,8 +149,8 @@ router.post('/item/:slug/bookmark', requireCsrf, async (req, res) => {
       message: 'The requested record is not available.',
     });
   }
-  if (item.access === 'members' && !res.locals.currentUser) {
-    return res.redirect(303, '/login');
+  if (item.access === 'members' && !req.user) {
+    return requireLogin(req, res, () => {});
   }
   await Bookmark.updateOne(
     { userId: res.locals.currentUser.id, itemId: item._id },

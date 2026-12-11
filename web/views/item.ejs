@@ -16,7 +16,7 @@
         <h2 id="gate-heading">This record is reserved for members</h2>
         <p>Sign in to read the complete record. New readers may create an account to access member materials.</p>
         <div class="button-row">
-          <a class="button" href="/login">Log in to read</a>
+          <a class="button" href="/login?next=<%= encodeURIComponent(`/item/${item.slug}`) %>">Log in to read</a>
           <a class="button button-secondary" href="/register">Create an account</a>
         </div>
       </section>
@@ -31,7 +31,7 @@
           <button class="button button-secondary" type="submit"><%= bookmarked ? 'Save to bookmarks' : 'Add to bookmarks' %></button>
         </form>
       <% } else if (item.access === 'members') { %>
-        <p class="quiet-note"><a class="quiet-link" href="/login">Log in</a> to bookmark this record.</p>
+        <p class="quiet-note"><a class="quiet-link" href="/login?next=<%= encodeURIComponent(`/item/${item.slug}`) %>">Log in</a> to bookmark this record.</p>
       <% } %>
       <div class="chapter-list">
         <% item.chapters.forEach((chapter, index) => { %>

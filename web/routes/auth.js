@@ -9,6 +9,7 @@ const Item = require('../models/Item');
 const User = require('../models/User');
 const { ensureCsrfToken, requireCsrf, validateRequestInput } = require('../security');
 const { sendEvent } = require('../log-event');
+const { requireLogin, safeNext } = require('../middleware/auth');
 
 const router = express.Router();
 const HASH_ROUNDS = 12;
@@ -55,11 +56,6 @@ function passwordProblem(password, username = '') {
     return 'Your password must be different from your username.';
   }
   return null;
-}
-
-function requireUser(req, res, next) {
-  if (!res.locals.currentUser) return res.redirect(303, '/login');
-  next();
 }
 
 function regenerateSession(req) {
@@ -117,6 +113,7 @@ router.get('/login', ensureCsrfToken, (req, res) => {
     title: 'Member Sign In',
     error: null,
     notice: req.query.registered === '1' ? 'Your account is ready. Sign in to continue.' : null,
+    next: safeNext(req.query.next),
   });
 });
 
@@ -135,7 +132,11 @@ router.post('/login', loginLimiter, requireCsrf, async (req, res) => {
   await regenerateSession(req);
   req.session.user = { id: user._id.toString(), username: user.username, role: user.role };
   req.session.csrfToken = crypto.randomBytes(32).toString('hex');
-  res.redirect(303, '/account');
+  const destination = safeNext(req.body.next) || '/account';
+  req.session.save(error => {
+    if (error) throw error;
+    res.redirect(303, destination);
+  });
 });
 
 router.post('/logout', requireCsrf, (req, res, next) => {
@@ -151,7 +152,7 @@ router.post('/logout', requireCsrf, (req, res, next) => {
   });
 });
 
-router.get('/account', requireUser, ensureCsrfToken, async (req, res) => {
+router.get('/account', requireLogin, ensureCsrfToken, async (req, res) => {
   const [bookmarks, user] = await Promise.all([
     Bookmark.find({ userId: res.locals.currentUser.id })
       .sort({ createdAt: -1 })
@@ -168,7 +169,7 @@ router.get('/account', requireUser, ensureCsrfToken, async (req, res) => {
   });
 });
 
-router.post('/account/password', requireUser, requireCsrf, async (req, res) => {
+router.post('/account/password', requireLogin, requireCsrf, async (req, res) => {
   const currentPassword = typeof req.body.currentPassword === 'string' ? req.body.currentPassword : '';
   const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : '';
   const confirmation = typeof req.body.confirmPassword === 'string' ? req.body.confirmPassword : '';
@@ -208,7 +209,7 @@ router.post('/account/password', requireUser, requireCsrf, async (req, res) => {
   res.redirect(303, '/account');
 });
 
-router.post('/account/bookmarks/:slug/remove', requireUser, requireCsrf, async (req, res) => {
+router.post('/account/bookmarks/:slug/remove', requireLogin, requireCsrf, async (req, res) => {
   const item = await Item.findOne({ slug: req.params.slug }).select('_id').lean();
   if (item) await Bookmark.deleteOne({ userId: res.locals.currentUser.id, itemId: item._id });
   res.redirect(303, '/account');

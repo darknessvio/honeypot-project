@@ -38,7 +38,13 @@ router.get('/access/request', validateRequestInput, async (req, res) => {
     });
   }
   ensureCsrfToken(req, res, () => {});
-  res.render('access-request', { title: 'Request Restricted Access', item, error: null, submitted: false });
+  res.render('access-request', {
+    title: 'Request Restricted Access',
+    item,
+    error: null,
+    submitted: false,
+    prefill: req.user ? { name: req.user.username, email: req.user.email } : { name: '', email: '' },
+  });
 });
 
 router.post('/access/request', requestLimiter, (req, res, next) => {
@@ -72,9 +78,17 @@ router.post('/access/request', requestLimiter, (req, res, next) => {
       item,
       error: 'Complete each field with valid information.',
       submitted: false,
+      prefill: req.user ? { name: req.user.username, email: req.user.email } : { name, email },
     });
   }
-  await AccessRequest.create({ itemId, name, email, institution, reason });
+  await AccessRequest.create({
+    itemId,
+    userId: req.user ? req.user._id : null,
+    name,
+    email,
+    institution,
+    reason,
+  });
   sendEvent(req, 'access_request', {
     item: itemId,
     name,
@@ -88,6 +102,7 @@ router.post('/access/request', requestLimiter, (req, res, next) => {
     item,
     error: null,
     submitted: true,
+    prefill: req.user ? { name: req.user.username, email: req.user.email } : { name: '', email: '' },
   });
 });
 
