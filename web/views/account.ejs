@@ -1,0 +1,64 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell narrow-shell">
+  <header class="page-heading">
+    <p class="eyebrow">Member account</p>
+    <h1>Your account</h1>
+    <p>Manage your account details and saved records.</p>
+  </header>
+  <% if (notice) { %><p class="notice" role="status"><%= notice %></p><% } %>
+  <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+  <section class="card account-details">
+    <h2>Account details</h2>
+    <dl class="details-list">
+      <div><dt>Username</dt><dd><%= user.username %></dd></div>
+      <div><dt>Email</dt><dd><%= user.email %></dd></div>
+      <div><dt>Member since</dt><dd><time datetime="<%= user.createdAt.toISOString() %>"><%= user.createdAt.toLocaleDateString('en', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }) %></time></dd></div>
+    </dl>
+  </section>
+  <section class="content-section">
+    <div class="section-heading">
+      <p class="eyebrow">Your shelf</p>
+      <h2>Bookmarks</h2>
+    </div>
+    <% if (bookmarks.length) { %>
+      <div class="record-list">
+        <% bookmarks.forEach(bookmark => { %>
+          <article class="card record-row">
+            <div>
+              <p class="card-kicker"><%= bookmark.itemId.author %><% if (bookmark.itemId.year) { %> · <%= bookmark.itemId.year %><% } %></p>
+              <h3><a href="/item/<%= encodeURIComponent(bookmark.itemId.slug) %>"><%= bookmark.itemId.title %></a></h3>
+              <p><%= bookmark.itemId.summary %></p>
+            </div>
+            <form action="/account/bookmarks/<%= encodeURIComponent(bookmark.itemId.slug) %>/remove" method="post">
+              <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+              <button class="text-button" type="submit">Remove bookmark</button>
+            </form>
+          </article>
+        <% }) %>
+      </div>
+    <% } else { %>
+      <p class="quiet-note">You have not saved any records yet.</p>
+    <% } %>
+  </section>
+  <section class="prose-panel">
+    <h2>Change password</h2>
+    <form action="/account/password" method="post" class="account-password-form">
+      <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+      <div class="field">
+        <label for="current-password">Current password</label>
+        <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="field">
+        <label for="new-password">New password</label>
+        <input id="new-password" name="newPassword" type="password" minlength="12" maxlength="72" autocomplete="new-password" required>
+        <small>At least 12 characters and three character groups.</small>
+      </div>
+      <div class="field">
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" name="confirmPassword" type="password" minlength="12" maxlength="72" autocomplete="new-password" required>
+      </div>
+      <button class="button" type="submit">Update password</button>
+    </form>
+  </section>
+</main>
+<%- include('partials/footer') %>

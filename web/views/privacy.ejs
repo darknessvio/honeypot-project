@@ -1,0 +1,19 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell narrow-shell">
+  <header class="page-heading">
+    <p class="eyebrow">Privacy notice</p>
+    <h1>How information is handled</h1>
+    <p>This notice explains the information used to provide accounts, preserve archive activity, and operate the public service.</p>
+  </header>
+  <section class="prose-panel">
+    <h2>Account information</h2>
+    <p>Registration stores a username, lowercase email address, password hash, role, and creation time in MongoDB. Passwords for real accounts are hashed with bcrypt and are not written to request event logs. Session identifiers are stored server-side in MongoDB; the browser receives an HTTP-only, same-site cookie that is marked secure when served over HTTPS.</p>
+    <h2>Operational event records</h2>
+    <p>Requests are sent to the local event collector with the request method, path, query, user agent, body, time, and source address. The service trusts a forwarded address only when the immediate connection is from the local proxy, unless the explicit local simulation setting is enabled. Password fields on real account forms are redacted before logging. Credentials submitted to the existing bait login pages may be captured as honeypot events; do not use real credentials on those pages.</p>
+    <h2>Use and retention</h2>
+    <p>Event records support service monitoring and educational analysis. They may include addresses and other request details, so access to the collector and event files is restricted. Operators should set and review a retention period appropriate to the deployment and applicable requirements. The archive does not use request content to execute commands or access local files.</p>
+    <h2>Your choices</h2>
+    <p>You may browse public records without registering. You can sign out of an account at any time. For questions about the operation of this course archive, use the contact channel provided by the course team.</p>
+  </section>
+</main>
+<%- include('partials/footer') %>

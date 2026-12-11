@@ -1,0 +1,34 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell narrow-shell">
+  <a class="back-link" href="/">← All sections</a>
+  <header class="page-heading">
+    <p class="eyebrow">Archive section</p>
+    <h1><%= section.name %></h1>
+    <p><%= section.blurb %></p>
+  </header>
+  <% if (items.length) { %>
+    <div class="record-list">
+      <% items.forEach(item => { %>
+        <article class="card record-row">
+          <div>
+            <p class="card-kicker"><%= item.author %><% if (item.year) { %> · <%= item.year %><% } %></p>
+            <h2><a href="/item/<%= encodeURIComponent(item.slug) %>"><%= item.title %></a></h2>
+            <p><%= item.summary %></p>
+          </div>
+          <div class="record-aside">
+            <% if (item.access === 'members') { %><span class="access-label">Members</span><% } %>
+            <a class="quiet-link" href="/item/<%= encodeURIComponent(item.slug) %>">Read record <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+      <% }) %>
+    </div>
+  <% } else { %>
+    <p class="quiet-note">No records are available in this section yet.</p>
+  <% } %>
+  <nav class="pagination" aria-label="Section pages">
+    <% if (page > 1) { %><a class="quiet-link" href="/section/<%= encodeURIComponent(section.slug) %>?page=<%= page - 1 %>">← Previous</a><% } %>
+    <span>Page <%= page %> of <%= pages %></span>
+    <% if (page < pages) { %><a class="quiet-link" href="/section/<%= encodeURIComponent(section.slug) %>?page=<%= page + 1 %>">Next →</a><% } %>
+  </nav>
+</main>
+<%- include('partials/footer') %>

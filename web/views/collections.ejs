@@ -1,0 +1,31 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell">
+  <header class="page-heading">
+    <p class="eyebrow">Curated paths</p>
+    <h1>Collections</h1>
+    <p>Read across the repository through themes that connect works, ideas, and records.</p>
+  </header>
+  <% collections.forEach(collection => { %>
+    <section class="content-section collection-section" id="<%= collection.slug %>">
+      <div class="section-heading">
+        <p class="eyebrow">Collection</p>
+        <h2><%= collection.name %></h2>
+        <p><%= collection.description %></p>
+      </div>
+      <% if (collection.items.length) { %>
+        <div class="card-grid">
+          <% collection.items.forEach(item => { %>
+            <article class="card record-card">
+              <p class="card-kicker"><%= item.author %><% if (item.year) { %> · <%= item.year %><% } %></p>
+              <h3><a href="/item/<%= encodeURIComponent(item.slug) %>"><%= item.title %></a></h3>
+              <p><%= item.summary %></p>
+            </article>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <p class="quiet-note">Records in this collection are being prepared.</p>
+      <% } %>
+    </section>
+  <% }) %>
+</main>
+<%- include('partials/footer') %>

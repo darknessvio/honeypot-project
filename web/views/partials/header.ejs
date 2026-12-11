@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title><%= title %> | Repository of Remnants</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="wordmark" href="/" aria-label="Repository of Remnants home">
+        <span class="wordmark-seal" aria-hidden="true">R</span>
+        <span class="wordmark-text">
+          <strong>Repository of Remnants</strong>
+          <span>Fragments of knowledge, preserved.</span>
+        </span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="/section/cybersecurity">Browse</a>
+        <a href="/search">Search</a>
+        <a href="/collections">Collections</a>
+        <a href="/request-access">Request Access</a>
+      </nav>
+      <div class="account-nav">
+        <% if (currentUser) { %>
+          <a href="/account">Account</a>
+          <form action="/logout" method="post" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+            <button type="submit" class="text-button">Sign out</button>
+          </form>
+        <% } else { %>
+          <a href="/login">Login</a>
+          <a class="nav-register" href="/register">Register</a>
+        <% } %>
+      </div>
+    </div>
+  </header>
