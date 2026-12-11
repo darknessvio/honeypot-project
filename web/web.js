@@ -6,6 +6,7 @@ const helmet = require("helmet");
 const session = require("express-session");
 const MongoStore = require("connect-mongo");
 const { connect, disconnect, installGracefulShutdown, mongoose } = require("./db");
+const { sendEvent } = require("./log-event");
 
 const app = express();
 const PORT = 8080;
@@ -22,46 +23,42 @@ app.use(helmet());
 app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 app.use(express.json({ limit: "32kb" }));
 
-const secretFields = /pass(?:word|phrase|wd)?|secret|token/i;
-const realCredentialPaths = new Set(["/register", "/login", "/account/password"]);
+const privateFields = new Set([
+  "password", "confirmpassword", "currentpassword", "newpassword", "email",
+  "csrf", "csrftoken", "_csrf",
+]);
+const isRealAccountPath = pathname =>
+  ["/register", "/login", "/logout"].includes(pathname) || pathname === "/account" || pathname.startsWith("/account/");
 
 function redactSensitiveValues(value) {
   if (Array.isArray(value)) return value.map(redactSensitiveValues);
   if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value).map(([key, child]) => [
-    key,
-    secretFields.test(key) ? "[REDACTED]" : redactSensitiveValues(child),
-  ]));
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => !privateFields.has(key.toLowerCase()))
+    .map(([key, child]) => [key, redactSensitiveValues(child)]));
 }
 
 function logSafeQuery(req, queryString) {
-  if (!realCredentialPaths.has(req.path)) return queryString;
+  if (!isRealAccountPath(req.path)) return queryString;
   const query = new URLSearchParams(queryString);
-  let redacted = false;
+  let changed = false;
   for (const key of query.keys()) {
-    if (secretFields.test(key)) {
-      query.set(key, "[REDACTED]");
-      redacted = true;
+    if (privateFields.has(key.toLowerCase())) {
+      query.delete(key);
+      changed = true;
     }
   }
-  return redacted ? query.toString() : queryString;
+  return changed ? query.toString() : queryString;
 }
 
 app.use((req, res, next) => {
-  const peerIp = (req.socket.remoteAddress || "127.0.0.1").replace(/^::ffff:/, "");
-  const forwardedIp = req.headers["x-forwarded-for"];
-  const trustForwardedIp = process.env.TRUST_XFF_ANYONE === "1" || peerIp === "127.0.0.1";
-  const clientIp = trustForwardedIp && typeof forwardedIp === "string" && forwardedIp.trim()
-    ? forwardedIp.split(",")[0].trim()
-    : peerIp;
-
   const rawQuery = req.originalUrl.includes("?")
     ? req.originalUrl.split("?")[1]
     : "";
   const queryString = logSafeQuery(req, rawQuery);
 
   const body = req.body && ["POST", "PUT", "PATCH"].includes(req.method) &&
-    realCredentialPaths.has(req.path)
+    isRealAccountPath(req.path)
     ? redactSensitiveValues(req.body)
     : req.body;
   const bodyString =
@@ -72,7 +69,7 @@ app.use((req, res, next) => {
   const eventPayload = {
     time: new Date().toISOString(),
     source: "web",
-    ip: clientIp,
+    ip: req.ip || (req.socket.remoteAddress || "127.0.0.1").replace(/^::ffff:/, ""),
     type: "http_request",
     data: {
       method: req.method,
@@ -130,6 +127,8 @@ app.use((req, res, next) => {
   res.locals.csrfToken = req.session.csrfToken || null;
   next();
 });
+app.use(require("./routes/access"));
+app.use(require("./routes/bait"));
 app.use(require("./routes/public"));
 app.use(require("./routes/auth"));
 app.use(require("./routes/archive"));
@@ -301,7 +300,10 @@ app.post("/phpmyadmin", (req, res) => {
   res.status(401).send("Access denied for user 'root'@'localhost' (using password: YES)");
 });
 
+app.get("/favicon.ico", (req, res) => res.sendStatus(204));
+
 app.use((req, res) => {
+  sendEvent(req, "bait_hit", { bait: "unknown-route", path: req.path, method: req.method });
   res.status(404).render("error", {
     title: "Record not found",
     message: "The requested page is not part of this archive.",

@@ -65,3 +65,8 @@ input[type="password"] {
   color: #e06c6c;
   font-weight: bold;
 }
+
+.honeypot-field,
+.bot-trap-link {
+  display: none !important;
+}

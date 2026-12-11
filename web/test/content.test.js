@@ -6,12 +6,14 @@ const ejs = require('ejs');
 const fs = require('fs');
 const path = require('path');
 const { articles } = require('../content');
-const { classicWorks, splitIntoChapters, stripGutenbergBoilerplate, validateContent } = require('../seed');
+const { classicWorks, restrictedRecords, splitIntoChapters, stripGutenbergBoilerplate, validateContent } = require('../seed');
 
 test('seed content meets the requested item and word-count requirements', () => {
   assert.equal(articles.length, 17);
   assert.equal(classicWorks.length, 13);
   assert.doesNotThrow(() => validateContent(classicWorks));
+  assert.equal(restrictedRecords.length, 6);
+  assert.ok(restrictedRecords.every(item => item.access === 'restricted'));
   for (const article of articles) {
     const wordCount = article.chapters.map(chapter => chapter.body).join(' ').trim().split(/\s+/).length;
     assert.ok(wordCount >= 400 && wordCount <= 900, `${article.slug} has ${wordCount} words`);

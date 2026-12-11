@@ -16,13 +16,23 @@ IP = `X-Forwarded-For` header if present, otherwise the real connection address.
 
 `data.query` is the URL-decoded query string (kept as received if decoding fails). `data.body` is the form body as `key=value&key=value`. Long fields are cut at 500 characters.
 
-Types: `http_request`, `ssh_login`, `ssh_command`.
+Types: `http_request`, `ssh_login`, `ssh_command`, `bait_hit`, `honeytoken`,
+`access_request`, `bot_trap`, `fingerprint`, `header_fp`.
 
 ```json
 {"time":"2026-11-20T14:03:22Z","source":"web","ip":"10.10.1.5","type":"http_request","data":{"method":"GET","path":"/.env","query":"","userAgent":"sqlmap/1.7","body":""}}
 {"time":"...","source":"ssh","ip":"192.168.1.30","type":"ssh_login","data":{"username":"root","password":"123456","attempt":2,"success":false}}
 {"time":"...","source":"ssh","ip":"192.168.1.30","type":"ssh_command","data":{"username":"root","command":"cat /etc/passwd"}}
+{"time":"...","source":"web","ip":"10.10.1.5","type":"bait_hit","data":{"bait":".env","path":"/.env","method":"GET"}}
+{"time":"...","source":"web","ip":"10.10.1.5","type":"honeytoken","data":{"token":"fake-api-key","path":"/api/v1/internal","via":"query"}}
+{"time":"...","source":"web","ip":"10.10.1.5","type":"access_request","data":{"item":"record-id","name":"Example","email":"example@example.test","institution":"Example Institute","reasonLength":24,"reason":"Research access request"}}
+{"time":"...","source":"web","ip":"10.10.1.5","type":"bot_trap","data":{"trap":"register_website"}}
 ```
+
+Event data may be extended additively. Browser/session telemetry uses `sid` (a derived identifier),
+never a cookie value or session id. Account-route request logs omit passwords, email addresses,
+CSRF tokens, and password-change fields; bait login request bodies remain unredacted for research.
+All fake routes return fixed content and never execute submitted input or use it in database queries.
 
 ## Analysis output
 `analyze/analyze.js` exports:

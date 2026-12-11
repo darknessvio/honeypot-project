@@ -6,6 +6,7 @@ const Bookmark = require('../models/Bookmark');
 const Item = require('../models/Item');
 const Section = require('../models/Section');
 const { ensureCsrfToken, requireCsrf, validateRequestInput } = require('../security');
+const { strictInput } = require('../strict-input');
 
 const router = express.Router();
 const PAGE_SIZE = 10;
@@ -21,7 +22,7 @@ const SUSPICIOUS = [
   /%2e%2e(?:%2f|%5c)/i,
 ];
 
-router.use(validateRequestInput);
+router.use(strictInput);
 
 function parsePage(value) {
   if (value === undefined) return 1;
@@ -96,7 +97,6 @@ router.get('/section/:slug', async (req, res) => {
   }
   const listingFilter = {
     section: section.slug,
-    access: mongoose.trusted({ $ne: 'restricted' }),
   };
   const [total, items] = await Promise.all([
     Item.countDocuments(listingFilter),
@@ -184,7 +184,7 @@ router.get('/search', async (req, res) => {
     });
   }
   if (q && suspiciousSearch(q)) {
-    return res.status(200).render('fake-search-error', { title: 'Search temporarily unavailable' });
+    return res.status(400).render('fake-search-error', { title: 'Search temporarily unavailable' });
   }
   if (!q.trim()) {
     return res.render('search', {

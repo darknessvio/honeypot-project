@@ -1,0 +1,23 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell narrow-shell">
+  <header class="page-heading">
+    <p class="eyebrow">Restricted archive</p>
+    <h1>Request access</h1>
+    <p><%= item.title %><% if (item.year) { %> · <%= item.year %><% } %></p>
+  </header>
+  <% if (submitted) { %>
+    <p class="notice" role="status">Your request is under review (3 business days).</p>
+  <% } else { %>
+    <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
+    <form action="/access/request?item=<%= encodeURIComponent(item._id) %>" method="post" class="form-card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+      <div class="honeypot-field" aria-hidden="true"><label for="access-website">Website</label><input id="access-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+      <div class="field"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="120" required></div>
+      <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" maxlength="254" required></div>
+      <div class="field"><label for="institution">Institution</label><input id="institution" name="institution" type="text" maxlength="160" required></div>
+      <div class="field"><label for="reason">Reason for access</label><textarea id="reason" name="reason" maxlength="200" rows="5" required></textarea></div>
+      <button class="button" type="submit">Submit request</button>
+    </form>
+  <% } %>
+</main>
+<%- include('partials/footer') %>
