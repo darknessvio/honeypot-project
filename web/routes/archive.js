@@ -5,8 +5,10 @@ const { mongoose } = require('../db');
 const Bookmark = require('../models/Bookmark');
 const Item = require('../models/Item');
 const Section = require('../models/Section');
+const { coverUrlFor } = require('../gutenberg-cover');
 const { ensureCsrfToken, requireCsrf, validateRequestInput } = require('../security');
 const { strictInput } = require('../strict-input');
+const { requireLogin } = require('../middleware/auth');
 
 const router = express.Router();
 const PAGE_SIZE = 10;
@@ -98,21 +100,33 @@ router.get('/section/:slug', async (req, res) => {
   const listingFilter = {
     section: section.slug,
   };
-  const [total, items] = await Promise.all([
+  const [total, foundItems] = await Promise.all([
     Item.countDocuments(listingFilter),
     Item.find(listingFilter)
       .sort({ title: 1 })
       .skip((page - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
-      .select('slug title author year summary access')
+      .select('slug title author year summary access coverUrl source')
       .lean(),
   ]);
+  const items = foundItems.map(item => ({
+    ...item,
+    coverUrl: item.access === 'restricted' ? '' : coverUrlFor(item),
+  }));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  res.render('section', { title: section.name, section, items, page, pages });
+  res.render('section', {
+    title: section.name,
+    section,
+    items,
+    page,
+    pages,
+    manuscriptCount: section.slug === 'classic-manuscripts' ? total : null,
+  });
 });
 
 router.get('/item/:slug', async (req, res) => {
-  const item = await Item.findOne({ slug: req.params.slug }).lean();
+  const foundItem = await Item.findOne({ slug: req.params.slug }).lean();
+  const item = foundItem && { ...foundItem, coverUrl: coverUrlFor(foundItem) };
   if (!item || item.access === 'restricted') {
     return res.status(404).render('error', {
       title: 'Record not found',
@@ -126,19 +140,23 @@ router.get('/item/:slug', async (req, res) => {
   const bookmarked = isMember
     ? Boolean(await Bookmark.exists({ userId: res.locals.currentUser.id, itemId: item._id }))
     : false;
+  const chapterParam = typeof req.query.chapter === 'string' && /^\d+$/.test(req.query.chapter)
+    ? Number(req.query.chapter)
+    : 0;
+  const chapterIndex = item.chapters.length
+    ? Math.min(Math.max(chapterParam, 0), item.chapters.length - 1)
+    : 0;
   res.render('item', {
     title: item.title,
     item,
     section,
     isGated,
     bookmarked,
+    chapterIndex,
   });
 });
 
-router.post('/item/:slug/bookmark', requireCsrf, async (req, res) => {
-  if (!res.locals.currentUser) {
-    return res.redirect(303, '/login');
-  }
+router.post('/item/:slug/bookmark', requireLogin, requireCsrf, async (req, res) => {
   const item = await Item.findOne({
     slug: req.params.slug,
     access: mongoose.trusted({ $ne: 'restricted' }),
@@ -151,8 +169,8 @@ router.post('/item/:slug/bookmark', requireCsrf, async (req, res) => {
       message: 'The requested record is not available.',
     });
   }
-  if (item.access === 'members' && !res.locals.currentUser) {
-    return res.redirect(303, '/login');
+  if (item.access === 'members' && !req.user) {
+    return requireLogin(req, res, () => {});
   }
   await Bookmark.updateOne(
     { userId: res.locals.currentUser.id, itemId: item._id },

@@ -1,5 +1,6 @@
 let selectedIp = null;
 let latestAttackers = [];
+let viewStart = sessionStorage.getItem("dashboard-view-start") || "";
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -70,6 +71,8 @@ function renderTimeline(attacker) {
 // تحديث الواجهة بالكامل عند وصول بيانات جديدة من /api/stats
 function updateDashboard(stats) {
   const attackers = stats.attackers || [];
+  const emptyState = document.getElementById("empty-state");
+  if (emptyState) emptyState.hidden = !stats.empty;
   latestAttackers = attackers;
 
   document.getElementById("total-events").textContent = stats.totalEvents || 0;
@@ -108,11 +111,12 @@ function updateDashboard(stats) {
   // ربط حدث النقر على كل صف لعرض الخط الزمني
   tbody.querySelectorAll("tr").forEach((row) => {
     row.addEventListener("click", () => {
-      selectedIp = row.getAttribute("data-ip");
+      const clickedIp = row.getAttribute("data-ip");
+      selectedIp = selectedIp === clickedIp ? null : clickedIp;
       const found = latestAttackers.find((item) => item.ip === selectedIp);
-      renderTimeline(found);
+      renderTimeline(selectedIp ? found : null);
       tbody.querySelectorAll("tr").forEach((item) => {
-        item.classList.toggle("selected", item === row);
+        item.classList.toggle("selected", item.getAttribute("data-ip") === selectedIp);
       });
     });
   });
@@ -121,6 +125,10 @@ function updateDashboard(stats) {
   if (selectedIp) {
     const activeAttacker = attackers.find((a) => a.ip === selectedIp);
     if (activeAttacker) renderTimeline(activeAttacker);
+    else {
+      selectedIp = null;
+      renderTimeline(null);
+    }
   }
 
   // 4. تعبئة جدول آخر الأحداث الخام
@@ -150,7 +158,8 @@ function updateDashboard(stats) {
 // جلب البيانات من الباك إند
 async function fetchStats() {
   try {
-    const res = await fetch("/api/stats");
+    const query = viewStart ? `?since=${encodeURIComponent(viewStart)}` : "";
+    const res = await fetch(`/api/stats${query}`);
     if (!res.ok) return;
     const data = await res.json();
     updateDashboard(data);
@@ -162,3 +171,9 @@ async function fetchStats() {
 // تشغيل التحديث فوراً ثم كل 3 ثوانٍ
 fetchStats();
 setInterval(fetchStats, 3000);
+document.getElementById("clear-view").addEventListener("click", () => {
+  viewStart = new Date().toISOString();
+  sessionStorage.setItem("dashboard-view-start", viewStart);
+  selectedIp = null;
+  fetchStats();
+});

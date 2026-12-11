@@ -8,6 +8,7 @@ const MongoStore = require("connect-mongo").default;
 const { connect, disconnect, installGracefulShutdown, mongoose } = require("./db");
 const { sendEvent } = require("./log-event");
 const { prepareRequestLog } = require("./request-log");
+const { loadUser } = require("./middleware/auth");
 const {
   logFirstHeaderFingerprint,
   rateLimitMiddleware: fingerprintRateLimit,
@@ -26,7 +27,13 @@ app.disable("x-powered-by");
 app.set("trust proxy", trustedProxy);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      imgSrc: ["'self'", 'data:', 'https://www.gutenberg.org'],
+    },
+  },
+}));
 app.use("/fp", fingerprintRateLimit);
 app.use("/fp", (req, res, next) => {
   if (req.method === "POST" && !req.is("application/json")) {
@@ -102,10 +109,10 @@ app.use((req, res, next) => {
   if (req.session.user && !req.session.csrfToken) {
     req.session.csrfToken = crypto.randomBytes(32).toString("hex");
   }
-  res.locals.currentUser = req.session.user || null;
   res.locals.csrfToken = req.session.csrfToken || null;
   next();
 });
+app.use(loadUser);
 app.use("/fp", fingerprintRouter);
 app.use(require("./routes/access"));
 app.use(require("./routes/bait"));

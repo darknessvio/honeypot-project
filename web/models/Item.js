@@ -18,6 +18,7 @@ const itemSchema = new mongoose.Schema({
   chapters: { type: [chapterSchema], default: [] },
   access: { type: String, enum: ['public', 'members', 'restricted'], default: 'public' },
   source: { type: String, default: '' },
+  coverUrl: { type: String, default: '' },
   tags: { type: [String], default: [] },
   createdAt: { type: Date, default: Date.now },
 }, { strict: true, strictQuery: true });

@@ -9,6 +9,7 @@
   <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
   <form action="/login" method="post" class="form-card">
     <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+    <input type="hidden" name="next" value="<%= typeof next === 'string' ? next : '' %>">
     <div class="field">
       <label for="username">Username</label>
       <input id="username" name="username" type="text" minlength="3" maxlength="24" autocomplete="username" required>

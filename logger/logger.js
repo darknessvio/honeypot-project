@@ -17,6 +17,9 @@ const QUIET = process.env.LOGGER_QUIET === '1';
 
 const dataDir = path.join(__dirname, '..', 'data');
 fs.mkdirSync(dataDir, { recursive: true });
+for (const file of Object.values({ events: 'events.jsonl', other: 'other-events.jsonl', rejected: 'rejected.jsonl' })) {
+  fs.closeSync(fs.openSync(path.join(dataDir, file), 'a'));
+}
 
 // events.jsonl       -> what the analysis engine reads
 // other-events.jsonl -> valid events of other types (ssh_connect, ...): kept, but kept out of the analysis
