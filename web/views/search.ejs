@@ -1,0 +1,50 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell narrow-shell">
+  <header class="page-heading">
+    <p class="eyebrow">Repository index</p>
+    <h1><%= searched ? 'Search results' : 'Search the archive' %></h1>
+    <p>Search across record titles, authors, subjects, summaries, and preserved text.</p>
+  </header>
+  <form action="/search" method="get" class="filter-form card">
+    <div class="field">
+      <label for="search-query">Search terms</label>
+      <input id="search-query" type="search" name="q" value="<%= q %>" maxlength="120">
+    </div>
+    <div class="field">
+      <label for="search-section">Section</label>
+      <select id="search-section" name="section">
+        <option value="">All sections</option>
+        <% sections.forEach(section => { %>
+          <option value="<%= section.slug %>" <%= section.slug === sectionSlug ? 'selected' : '' %>><%= section.name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <button class="button" type="submit">Search records</button>
+  </form>
+  <% if (searched) { %>
+    <div class="results-heading">
+      <h2>Results</h2>
+      <p><%= results.length %> record<%= results.length === 1 ? '' : 's' %> on this page</p>
+    </div>
+    <% if (results.length) { %>
+      <div class="record-list">
+        <% results.forEach(item => { %>
+          <article class="card result-card">
+            <p class="card-kicker"><%= item.author %><% if (item.year) { %> · <%= item.year %><% } %></p>
+            <h3><a href="/item/<%= encodeURIComponent(item.slug) %>"><%= item.title %></a></h3>
+            <p class="snippet"><% item.snippet.forEach(part => { %><% if (part.matched) { %><mark><%= part.text %></mark><% } else { %><%= part.text %><% } %><% }) %></p>
+            <% if (item.access === 'members') { %><span class="access-label">Member record</span><% } %>
+          </article>
+        <% }) %>
+      </div>
+      <nav class="pagination" aria-label="Search result pages">
+        <% if (previousUrl) { %><a class="quiet-link" href="<%= previousUrl %>">← Previous</a><% } %>
+        <span>Page <%= page %> of <%= pages %></span>
+        <% if (nextUrl) { %><a class="quiet-link" href="<%= nextUrl %>">Next →</a><% } %>
+      </nav>
+    <% } else { %>
+      <p class="quiet-note">No records matched this search. Try another term or choose a different section.</p>
+    <% } %>
+  <% } %>
+</main>
+<%- include('partials/footer') %>

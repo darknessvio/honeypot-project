@@ -8,14 +8,24 @@
     "web": "node web/web.js",
     "ssh": "node ssh/ssh.js",
     "dashboard": "node dashboard/dashboard.js",
-    "analyze": "node analyze/analyze.js"
+    "analyze": "node analyze/analyze.js",
+    "seed": "node web/seed.js",
+    "test": "node --test web/test/*.test.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "connect-mongo": "^6.0.0",
+    "dotenv": "^16.6.1",
+    "ejs": "^3.1.10",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.1.0",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0",
+    "mongoose": "^9.13.4",
     "ssh2": "^1.15.0"
   }
 }

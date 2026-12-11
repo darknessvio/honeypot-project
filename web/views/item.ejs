@@ -1,0 +1,50 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell reader-shell">
+  <a class="back-link" href="<%= section ? `/section/${encodeURIComponent(section.slug)}` : '/' %>">← <%= section ? section.name : 'Archive' %></a>
+  <article class="reader">
+    <header class="reader-heading">
+      <p class="eyebrow"><%= section ? section.name : 'Archive record' %></p>
+      <h1><%= item.title %></h1>
+      <p class="byline"><%= item.author %><% if (item.year) { %> <span aria-hidden="true">·</span> <%= item.year %><% } %></p>
+      <p class="reader-summary"><%= item.summary %></p>
+      <% if (item.source) { %><p class="source-line"><%= item.source %></p><% } %>
+    </header>
+
+    <% if (isGated) { %>
+      <section class="access-gate" aria-labelledby="gate-heading">
+        <p class="eyebrow">Member access</p>
+        <h2 id="gate-heading">This record is reserved for members</h2>
+        <p>Sign in to read the complete record. New readers may create an account to access member materials.</p>
+        <div class="button-row">
+          <a class="button" href="/login">Log in to read</a>
+          <a class="button button-secondary" href="/register">Create an account</a>
+        </div>
+      </section>
+    <% } else { %>
+      <section class="editorial-intro">
+        <h2>Editorial introduction</h2>
+        <p><%= item.intro %></p>
+      </section>
+      <% if (currentUser) { %>
+        <form class="bookmark-form" action="/item/<%= encodeURIComponent(item.slug) %>/bookmark" method="post">
+          <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+          <button class="button button-secondary" type="submit"><%= bookmarked ? 'Save to bookmarks' : 'Add to bookmarks' %></button>
+        </form>
+      <% } else if (item.access === 'members') { %>
+        <p class="quiet-note"><a class="quiet-link" href="/login">Log in</a> to bookmark this record.</p>
+      <% } %>
+      <div class="chapter-list">
+        <% item.chapters.forEach((chapter, index) => { %>
+          <section class="chapter">
+            <p class="chapter-number">Section <%= index + 1 %></p>
+            <h2><%= chapter.title %></h2>
+            <% chapter.body.split(/\n\s*\n/).filter(paragraph => paragraph.trim()).forEach(paragraph => { %>
+              <p><%= paragraph.trim() %></p>
+            <% }) %>
+          </section>
+        <% }) %>
+      </div>
+    <% } %>
+  </article>
+</main>
+<%- include('partials/footer') %>

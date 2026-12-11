@@ -1,41 +1,72 @@
+require("dotenv").config();
+const crypto = require("crypto");
 const express = require("express");
 const path = require("path");
+const helmet = require("helmet");
+const session = require("express-session");
+const MongoStore = require("connect-mongo");
+const { connect, disconnect, installGracefulShutdown, mongoose } = require("./db");
 
 const app = express();
 const PORT = 8080;
 const LOGGER_URL = "http://127.0.0.1:4000/event";
+const trustedProxy = address =>
+  process.env.TRUST_XFF_ANYONE === "1" ||
+  String(address || "").replace(/^::ffff:/, "") === "127.0.0.1";
 
-// قراءة البيانات المرسلة من نماذج HTML (مثل Login و Admin)
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json());
+app.disable("x-powered-by");
+app.set("trust proxy", trustedProxy);
+app.set("view engine", "ejs");
+app.set("views", path.join(__dirname, "views"));
+app.use(helmet());
+app.use(express.urlencoded({ extended: false, limit: "32kb" }));
+app.use(express.json({ limit: "32kb" }));
 
-// دالة لتعقيم النصوص المعروضة في الصفحة لمنع تنفيذ كود XSS فعلياً
-function escapeHtml(text) {
-  return String(text || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
+const secretFields = /pass(?:word|phrase|wd)?|secret|token/i;
+const realCredentialPaths = new Set(["/register", "/login", "/account/password"]);
+
+function redactSensitiveValues(value) {
+  if (Array.isArray(value)) return value.map(redactSensitiveValues);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).map(([key, child]) => [
+    key,
+    secretFields.test(key) ? "[REDACTED]" : redactSensitiveValues(child),
+  ]));
 }
 
-// Middleware لتسجيل كل طلب وإرساله إلى Logger (Component 2)
+function logSafeQuery(req, queryString) {
+  if (!realCredentialPaths.has(req.path)) return queryString;
+  const query = new URLSearchParams(queryString);
+  let redacted = false;
+  for (const key of query.keys()) {
+    if (secretFields.test(key)) {
+      query.set(key, "[REDACTED]");
+      redacted = true;
+    }
+  }
+  return redacted ? query.toString() : queryString;
+}
+
 app.use((req, res, next) => {
-  // تجاهل ملف التنسيق لتقليل الضوضاء
-  if (req.path === "/style.css") return next();
-
+  const peerIp = (req.socket.remoteAddress || "127.0.0.1").replace(/^::ffff:/, "");
   const forwardedIp = req.headers["x-forwarded-for"];
-  const clientIp = forwardedIp
+  const trustForwardedIp = process.env.TRUST_XFF_ANYONE === "1" || peerIp === "127.0.0.1";
+  const clientIp = trustForwardedIp && typeof forwardedIp === "string" && forwardedIp.trim()
     ? forwardedIp.split(",")[0].trim()
-    : req.socket.remoteAddress || "127.0.0.1";
+    : peerIp;
 
-  const queryString = req.originalUrl.includes("?")
+  const rawQuery = req.originalUrl.includes("?")
     ? req.originalUrl.split("?")[1]
     : "";
+  const queryString = logSafeQuery(req, rawQuery);
 
+  const body = req.body && ["POST", "PUT", "PATCH"].includes(req.method) &&
+    realCredentialPaths.has(req.path)
+    ? redactSensitiveValues(req.body)
+    : req.body;
   const bodyString =
-    req.body && Object.keys(req.body).length > 0
-      ? JSON.stringify(req.body)
+    body && Object.keys(body).length > 0
+      ? JSON.stringify(body)
       : "";
 
   const eventPayload = {
@@ -52,7 +83,6 @@ app.use((req, res, next) => {
     },
   };
 
-  // إرسال الحدث للـ Logger
   fetch(LOGGER_URL, {
     method: "POST",
     headers: {
@@ -65,8 +95,44 @@ app.use((req, res, next) => {
   next();
 });
 
-// تقديم الملفات الثابتة من مجلد web/public
-app.use(express.static(path.join(__dirname, "public")));
+app.use(express.static(path.join(__dirname, "public"), { index: false }));
+
+const sessionSecret = process.env.SESSION_SECRET ||
+  (process.env.NODE_ENV === "production" ? "" : "local-development-session-secret-change-me");
+if (sessionSecret.length < 32) {
+  throw new Error("SESSION_SECRET must contain at least 32 characters in production.");
+}
+const mongoClientPromise = connect().then(() => mongoose.connection.getClient());
+const sessionStore = MongoStore.create({
+  clientPromise: mongoClientPromise,
+  collectionName: "sessions",
+  ttl: 7 * 24 * 60 * 60,
+});
+app.use(session({
+  name: "remnants.sid",
+  secret: sessionSecret,
+  store: sessionStore,
+  resave: false,
+  saveUninitialized: false,
+  cookie: {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: false,
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  },
+}));
+app.use((req, res, next) => {
+  req.session.cookie.secure = Boolean(req.secure);
+  if (req.session.user && !req.session.csrfToken) {
+    req.session.csrfToken = crypto.randomBytes(32).toString("hex");
+  }
+  res.locals.currentUser = req.session.user || null;
+  res.locals.csrfToken = req.session.csrfToken || null;
+  next();
+});
+app.use(require("./routes/public"));
+app.use(require("./routes/auth"));
+app.use(require("./routes/archive"));
 
 // 1. صفحات الأقسام والملفات (تستدرج محاولات Path Traversal)
 app.get("/section/:name", (req, res) => {
@@ -235,7 +301,40 @@ app.post("/phpmyadmin", (req, res) => {
   res.status(401).send("Access denied for user 'root'@'localhost' (using password: YES)");
 });
 
-// الاستماع على جميع الواجهات (0.0.0.0) ليتمكن جهاز المهاجم (Laptop B) من الوصول إليه
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`Fake Archive Site running on http://0.0.0.0:${PORT}`);
+app.use((req, res) => {
+  res.status(404).render("error", {
+    title: "Record not found",
+    message: "The requested page is not part of this archive.",
+  });
 });
+
+app.use((error, req, res, next) => {
+  console.error("Web request failed:", error.message);
+  if (res.headersSent) return next(error);
+  const status = Number(error.statusCode || error.status);
+  const safeStatus = Number.isInteger(status) && status >= 400 && status <= 599 ? status : 500;
+  res.status(safeStatus).render("error", {
+    title: "The archive is temporarily unavailable",
+    message: "The request could not be completed. Please try again later.",
+  });
+});
+
+mongoClientPromise
+  .then(() => {
+    const server = app.listen(PORT, "0.0.0.0", () => {
+      console.log(`Repository of Remnants running on http://0.0.0.0:${PORT}`);
+    });
+    installGracefulShutdown(server);
+  })
+  .catch(async error => {
+    console.error("Web service failed to start:", error.message);
+    process.exitCode = 1;
+    try {
+      await disconnect();
+    } catch (disconnectError) {
+      console.error("Failed to disconnect from MongoDB:", disconnectError.message);
+      process.exitCode = 1;
+    }
+  });
+
+module.exports = app;
