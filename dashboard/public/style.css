@@ -115,6 +115,16 @@ h2 small { color: var(--muted); font-size: .78rem; font-weight: normal; }
   white-space: nowrap;
 }
 
+.empty-state {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--muted);
+  font-weight: 800;
+}
+
 .summary-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

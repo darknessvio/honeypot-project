@@ -1,3 +1,7 @@
 node_modules/
-data/events.jsonl
+data/*.jsonl
+!data/sample-events.jsonl
+!data/sample-events-full.jsonl
+data/archive/
+data/manuscripts/*.txt
 ssh/host.key

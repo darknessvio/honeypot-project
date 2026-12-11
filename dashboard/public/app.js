@@ -70,6 +70,8 @@ function renderTimeline(attacker) {
 // تحديث الواجهة بالكامل عند وصول بيانات جديدة من /api/stats
 function updateDashboard(stats) {
   const attackers = stats.attackers || [];
+  const emptyState = document.getElementById("empty-state");
+  if (emptyState) emptyState.hidden = !stats.empty;
   latestAttackers = attackers;
 
   document.getElementById("total-events").textContent = stats.totalEvents || 0;

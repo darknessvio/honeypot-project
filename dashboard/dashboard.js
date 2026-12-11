@@ -6,69 +6,49 @@ const app = express();
 const PORT = 3000;
 
 const EVENTS_FILE = path.join(__dirname, "..", "data", "events.jsonl");
-const SAMPLE_STATS_FILE = path.join(__dirname, "..", "shared", "sample-stats.json");
+const DEMO_EVENTS_FILE = path.join(__dirname, "..", "data", "sample-events.jsonl");
 const ANALYZE_MODULE = path.join(__dirname, "..", "analyze", "analyze.js");
 
-// بيانات تجريبية افتراضية تعمل تلقائياً لحين انتهاء Team 2 من محرك التحليل
-const FALLBACK_STATS = {
-  totalEvents: 42,
-  attackTypes: {
-    "SQL Injection": 14,
-    "Scanning": 16,
-    "Brute Force": 8,
-    "XSS": 4
-  },
-  attackers: [
-    {
-      ip: "10.10.1.5",
-      score: 85,
-      severity: "High",
-      botOrHuman: "likely bot",
-      attackTypes: ["SQL Injection", "Scanning"],
-      mitre: ["T1190", "T1595"],
-      firstSeen: "2026-12-03T18:01:10Z",
-      lastSeen: "2026-12-03T18:04:22Z",
-      timeline: [
-        { time: "2026-12-03T18:01:10Z", type: "Scanning", detail: "GET /robots.txt" },
-        { time: "2026-12-03T18:02:15Z", type: "Scanning", detail: "GET /.env" },
-        { time: "2026-12-03T18:04:22Z", type: "SQL Injection", detail: "GET /search?q=' OR 1=1--" }
-      ]
-    },
-    {
-      ip: "192.168.1.30",
-      score: 55,
-      severity: "Medium",
-      botOrHuman: "likely human",
-      attackTypes: ["Brute Force", "SSH Command"],
-      mitre: ["T1110", "T1059"],
-      firstSeen: "2026-12-03T18:05:00Z",
-      lastSeen: "2026-12-03T18:07:40Z",
-      timeline: [
-        { time: "2026-12-03T18:05:00Z", type: "Brute Force", detail: "SSH login failed (root)" },
-        { time: "2026-12-03T18:06:12Z", type: "Brute Force", detail: "SSH login accepted (root)" },
-        { time: "2026-12-03T18:07:40Z", type: "SSH Command", detail: "cat /etc/passwd" }
-      ]
-    }
-  ],
-  recentEvents: [
-    { time: "2026-12-03T18:07:40Z", source: "ssh", ip: "192.168.1.30", type: "ssh_command", data: { command: "cat /etc/passwd" } },
-    { time: "2026-12-03T18:04:22Z", source: "web", ip: "10.10.1.5", type: "http_request", data: { method: "GET", path: "/search", query: "q=' OR 1=1--" } },
-    { time: "2026-12-03T18:02:15Z", source: "web", ip: "10.10.1.5", type: "http_request", data: { method: "GET", path: "/.env", query: "" } }
-  ]
-};
+function countJsonlLines(filePath) {
+  if (!fs.existsSync(filePath)) return 0;
+  const content = fs.readFileSync(filePath, "utf8");
+  if (!content.trim()) return 0;
+  const newlineCount = (content.match(/\n/g) || []).length;
+  return content.endsWith("\n") ? newlineCount : newlineCount + 1;
+}
+
+function emptyStats() {
+  return {
+    empty: true,
+    generatedAt: new Date().toISOString(),
+    totalEvents: 0,
+    skippedEvents: 0,
+    services: { web: 0, ssh: 0 },
+    uniqueIps: 0,
+    benignVisitors: 0,
+    firstEvent: null,
+    lastEvent: null,
+    attackTypes: {},
+    severityCounts: { Critical: 0, High: 0, Medium: 0, Low: 0 },
+    botCounts: { bot: 0, human: 0, uncertain: 0 },
+    attackers: [],
+    recentEvents: [],
+  };
+}
 
 // دالة لجلب الإحصائيات (من محرك Team 2 إن وجد، أو من الملف التجريبي)
 function getCurrentStats() {
-  if (fs.existsSync(ANALYZE_MODULE) && fs.existsSync(EVENTS_FILE)) {
-    const engine = require(ANALYZE_MODULE);
-    if (typeof engine.analyze === "function") {
-      return engine.analyze(EVENTS_FILE);
-    }
-  }
-  if (fs.existsSync(SAMPLE_STATS_FILE)) {
-    return JSON.parse(fs.readFileSync(SAMPLE_STATS_FILE, "utf8"));
-  }
-  return FALLBACK_STATS;
+  const useDemo = process.env.DEMO_SAMPLE === "1";
+  const filePath = useDemo ? DEMO_EVENTS_FILE : EVENTS_FILE;
+  const lineCount = countJsonlLines(filePath);
+  if (lineCount === 0) return emptyStats();
+  if (!fs.existsSync(ANALYZE_MODULE)) return emptyStats();
+  const engine = require(ANALYZE_MODULE);
+  if (typeof engine.analyze !== "function") return emptyStats();
+  const stats = engine.analyze(filePath);
+  stats.empty = false;
+  stats.totalEvents = lineCount;
+  return stats;
 }
 
 // دالة لبناء تقرير Markdown للتحميل
