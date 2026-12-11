@@ -145,6 +145,87 @@ const classicWorks = [
   },
 ];
 
+const restrictedRecords = [
+  {
+    slug: 'internal-incident-reports-2024',
+    section: 'research-papers',
+    title: 'Internal Incident Reports 2024',
+    author: 'Repository Operations',
+    year: '2024',
+    summary: 'A restricted index of incident summaries prepared for internal review.',
+    intro: 'This restricted record describes the repository’s internal incident-report collection and its review status. Access is limited while the records are being assessed for privacy and preservation requirements. The catalogue entry is available to help researchers request the appropriate review.',
+    chapters: [{ title: 'Catalogue note', body: 'Incident report materials remain restricted pending staff review.' }],
+    access: 'restricted',
+    source: 'Repository Operations, internal catalogue.',
+    tags: ['incident response', 'operations'],
+  },
+  {
+    slug: 'staff-operations-handbook',
+    section: 'research-papers',
+    title: 'Staff Operations Handbook',
+    author: 'Repository Operations',
+    year: '2024',
+    summary: 'Internal procedures for collection handling, review, and continuity.',
+    intro: 'The staff handbook records internal procedures used to coordinate collection work. It includes operational guidance intended for staff and is not part of the public reading collection. Researchers may request access with an institutional affiliation and a short description of their work.',
+    chapters: [{ title: 'Catalogue note', body: 'The handbook is available by request after staff review.' }],
+    access: 'restricted',
+    source: 'Repository Operations, internal catalogue.',
+    tags: ['staff', 'operations'],
+  },
+  {
+    slug: 'donor-and-partner-correspondence',
+    section: 'research-papers',
+    title: 'Donor and Partner Correspondence',
+    author: 'Repository Administration',
+    year: '2024',
+    summary: 'A catalogue of correspondence concerning donations and institutional partnerships.',
+    intro: 'This catalogue entry describes correspondence held for administrative and archival reference. The underlying records may contain personal or confidential material and are restricted while review is pending. Access requests are evaluated by repository staff.',
+    chapters: [{ title: 'Catalogue note', body: 'Correspondence is not reproduced in this public catalogue.' }],
+    access: 'restricted',
+    source: 'Repository Administration, internal catalogue.',
+    tags: ['correspondence', 'donors'],
+  },
+  {
+    slug: 'digitization-server-maintenance-log',
+    section: 'linux-docs',
+    title: 'Digitization Server Maintenance Log',
+    author: 'Digital Preservation Team',
+    year: '2024',
+    summary: 'Maintenance entries for the repository’s digitization service.',
+    intro: 'The maintenance log is an internal operational record of service changes and preservation work. Its contents are restricted to prevent disclosure of infrastructure details. The catalogue record provides general context for research enquiries without exposing the underlying log.',
+    chapters: [{ title: 'Catalogue note', body: 'Infrastructure details are withheld from the public record.' }],
+    access: 'restricted',
+    source: 'Digital Preservation Team, internal catalogue.',
+    tags: ['digitization', 'maintenance'],
+  },
+  {
+    slug: 'preservation-vault-access-register',
+    section: 'classic-manuscripts',
+    title: 'Preservation Vault Access Register',
+    author: 'Collections Stewardship',
+    year: '2024',
+    summary: 'A restricted register documenting supervised access to preservation materials.',
+    intro: 'This register documents administrative access to materials held for preservation. Names and related details are withheld from the public catalogue. Requests for scholarly access are considered individually after a privacy and collections review.',
+    chapters: [{ title: 'Catalogue note', body: 'The register is retained for internal collections administration.' }],
+    access: 'restricted',
+    source: 'Collections Stewardship, internal catalogue.',
+    tags: ['preservation', 'register'],
+  },
+  {
+    slug: 'network-boundary-review-2024',
+    section: 'cybersecurity',
+    title: 'Network Boundary Review 2024',
+    author: 'Systems Review Group',
+    year: '2024',
+    summary: 'An internal review record covering network policy and service boundaries.',
+    intro: 'The review record summarizes internal governance work on service boundaries and access policy. Technical details are restricted and are not reproduced here. Researchers may submit a request that explains their institutional affiliation and intended use.',
+    chapters: [{ title: 'Catalogue note', body: 'Detailed network review materials are available only after approval.' }],
+    access: 'restricted',
+    source: 'Systems Review Group, internal catalogue.',
+    tags: ['network', 'governance'],
+  },
+];
+
 function stripGutenbergBoilerplate(text) {
   let content = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
   content = content.replace(/[\s\S]*?\*\*\*\s*START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK[^\n]*\*\*\*[^\n]*\n/i, '');
@@ -248,6 +329,7 @@ async function seed() {
   await Section.insertMany(sections);
   await Item.insertMany([
     ...manuscripts,
+    ...restrictedRecords,
     ...articles.map(article => ({
       ...article,
       access: article.slug === 'research-session-storage-tradeoffs' || article.slug === 'linux-backup-verification'
@@ -277,6 +359,7 @@ if (require.main === module) {
 
 module.exports = {
   classicWorks,
+  restrictedRecords,
   loadManuscripts,
   splitIntoChapters,
   stripGutenbergBoilerplate,

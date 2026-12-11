@@ -2,7 +2,7 @@
 
 const crypto = require('crypto');
 
-const FORBIDDEN_KEY = /(^\$)|\./;
+const FORBIDDEN_KEY = /[$.]/;
 
 function isSafeInputObject(value) {
   if (value === undefined) return true;

@@ -16,8 +16,13 @@
             <p><%= item.summary %></p>
           </div>
           <div class="record-aside">
-            <% if (item.access === 'members') { %><span class="access-label">Members</span><% } %>
-            <a class="quiet-link" href="/item/<%= encodeURIComponent(item.slug) %>">Read record <span aria-hidden="true">→</span></a>
+            <% if (item.access === 'restricted') { %>
+              <span class="access-label">Restricted - request access</span>
+              <a class="quiet-link" href="/access/request?item=<%= encodeURIComponent(item._id) %>">Request access <span aria-hidden="true">→</span></a>
+            <% } else { %>
+              <% if (item.access === 'members') { %><span class="access-label">Members</span><% } %>
+              <a class="quiet-link" href="/item/<%= encodeURIComponent(item.slug) %>">Read record <span aria-hidden="true">→</span></a>
+            <% } %>
           </div>
         </article>
       <% }) %>

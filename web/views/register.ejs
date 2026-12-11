@@ -8,6 +8,7 @@
   <% if (error) { %><p class="form-error" role="alert"><%= error %></p><% } %>
   <form action="/register" method="post" class="form-card">
     <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
+    <div class="honeypot-field" aria-hidden="true"><label for="register-website">Website</label><input id="register-website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
     <div class="field">
       <label for="username">Username</label>
       <input id="username" name="username" type="text" minlength="3" maxlength="24" pattern="[A-Za-z0-9][A-Za-z0-9_-]{2,23}" autocomplete="username" value="<%= username %>" required>

@@ -8,6 +8,7 @@ const Bookmark = require('../models/Bookmark');
 const Item = require('../models/Item');
 const User = require('../models/User');
 const { ensureCsrfToken, requireCsrf, validateRequestInput } = require('../security');
+const { sendEvent } = require('../log-event');
 
 const router = express.Router();
 const HASH_ROUNDS = 12;
@@ -71,7 +72,12 @@ router.get('/register', ensureCsrfToken, (req, res) => {
   res.render('register', { title: 'Create an Account', error: null, username: '', email: '' });
 });
 
-router.post('/register', registerLimiter, requireCsrf, async (req, res) => {
+router.post('/register', registerLimiter, (req, res, next) => {
+  if (typeof req.body.website === 'string' && req.body.website.trim()) {
+    sendEvent(req, 'bot_trap', { trap: 'register_website' });
+  }
+  next();
+}, requireCsrf, async (req, res) => {
   const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
   const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
   const password = typeof req.body.password === 'string' ? req.body.password : '';

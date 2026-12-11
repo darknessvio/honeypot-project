@@ -5,10 +5,10 @@ const { collections } = require('../data');
 const { mongoose } = require('../db');
 const Item = require('../models/Item');
 const Section = require('../models/Section');
-const { validateRequestInput } = require('../security');
+const { strictInput } = require('../strict-input');
 
 const router = express.Router();
-router.use(validateRequestInput);
+router.use(strictInput);
 
 router.get('/', async (req, res) => {
   const [sections, featured] = await Promise.all([

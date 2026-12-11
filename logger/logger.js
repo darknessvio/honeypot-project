@@ -1,12 +1,17 @@
 'use strict';
 // Logger (collector): receives events from the web + SSH honeypots, cleans them into the exact
 // shape analyze/analyze.js expects, and appends them to data/events.jsonl.
+require('dotenv').config();
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
+const Event = require('./Event');
+const { prepare } = require('./validation');
+const { createFloodLimiter } = require('./flood');
 
 const PORT  = Number(process.env.LOGGER_PORT) || 4000;
-const HOST  = process.env.LOGGER_HOST || '127.0.0.1';  // use the LAN IP if a honeypot runs on the other laptop
+const HOST  = '127.0.0.1';
 const TOKEN = process.env.LOGGER_TOKEN || 'change-me';
 const QUIET = process.env.LOGGER_QUIET === '1';
 
@@ -17,101 +22,58 @@ fs.mkdirSync(dataDir, { recursive: true });
 // other-events.jsonl -> valid events of other types (ssh_connect, ...): kept, but kept out of the analysis
 // rejected.jsonl     -> broken events, saved with the reason so nothing is silently lost
 const FILES = { events: 'events.jsonl', other: 'other-events.jsonl', rejected: 'rejected.jsonl' };
-const sinks = {}, counts = { events: 0, other: 0, rejected: 0 };
+const sinks = {}, counts = { events: 0, other: 0, rejected: 0, byType: {} };
 for (const [name, file] of Object.entries(FILES)) {
   sinks[name] = fs.createWriteStream(path.join(dataDir, file), { flags: 'a' });
   sinks[name].on('error', e => console.error(`Write error (${file}):`, e.message));
 }
 
-const KNOWN = new Set(['http_request', 'ssh_login', 'ssh_command']);
-const ALIASES = { http: 'http_request', web_request: 'http_request', ssh_auth: 'ssh_login', ssh_cmd: 'ssh_command' };
-const MAX_STR = 5000;
+const floodLimit = createFloodLimiter();
+const mongoUri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/remnants';
+let mongoConnectionAttempt = null;
+let mongoRetryTimer = null;
 
-// ---------- cleaning helpers ----------
-function clamp(v, depth = 0) {                     // cap sizes so one huge payload can't bloat the log
-  if (typeof v === 'string') return v.slice(0, MAX_STR);
-  if (v == null || typeof v === 'number' || typeof v === 'boolean') return v;
-  if (depth >= 4) return String(v).slice(0, 200);
-  if (Array.isArray(v)) return v.slice(0, 50).map(x => clamp(x, depth + 1));
-  if (typeof v === 'object') {
-    const o = {};
-    for (const [k, x] of Object.entries(v).slice(0, 60)) o[k.slice(0, 100)] = clamp(x, depth + 1);
-    return o;
-  }
-  return String(v).slice(0, 200);
+mongoose.connection.on('error', error => console.error('Logger MongoDB error:', error.message));
+
+function connectMongo() {
+  if (mongoose.connection.readyState === 1 || mongoConnectionAttempt) return;
+  mongoConnectionAttempt = mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 3000 })
+    .then(() => {
+      console.log(`Logger connected to MongoDB database "${mongoose.connection.name}".`);
+      Event.createIndexes().catch(error => {
+        console.error('Failed to create logger event indexes:', error.message);
+      });
+    })
+    .catch(error => {
+      console.error('Logger MongoDB unavailable; JSONL collection continues:', error.message);
+      if (!mongoRetryTimer) {
+        mongoRetryTimer = setTimeout(() => {
+          mongoRetryTimer = null;
+          connectMongo();
+        }, 10000);
+        mongoRetryTimer.unref();
+      }
+    })
+    .finally(() => {
+      mongoConnectionAttempt = null;
+    });
 }
 
-function cleanIp(ip) {
-  let s = String(ip ?? '').trim();
-  if (s.startsWith('::ffff:')) s = s.slice(7);
-  if (s === '::1') s = '127.0.0.1';
-  return s.slice(0, 64);
+function persistMongo(items) {
+  if (mongoose.connection.readyState !== 1 || items.length === 0) return;
+  const documents = items.map(({ event }) => ({
+    ...event,
+    time: new Date(event.time),
+    receivedAt: new Date(event.receivedAt),
+    sid: event.data.sid,
+    fpHash: event.data.fpHash,
+  }));
+  Event.insertMany(documents, { ordered: false }).catch(error => {
+    console.error('Failed to persist events to MongoDB; JSONL remains available:', error.message);
+  });
 }
 
-function cleanTime(t, now) {                       // the engine skips events whose time doesn't parse
-  const ms = typeof t === 'number' ? t : Date.parse(t);
-  if (Number.isNaN(ms) || ms > now + 86_400_000) return new Date(now).toISOString();
-  return new Date(ms).toISOString();
-}
-
-function bodyToString(b) {                         // the engine needs a STRING (it parses credentials from it)
-  if (b == null) return '';
-  if (typeof b === 'string') return b;
-  if (Buffer.isBuffer(b)) return b.toString('utf8');
-  if (typeof b === 'object' && !Array.isArray(b) &&
-      Object.values(b).every(v => ['string', 'number', 'boolean'].includes(typeof v))) {
-    return new URLSearchParams(Object.entries(b).map(([k, v]) => [k, String(v)])).toString();
-  }
-  try { return JSON.stringify(b); } catch { return String(b); }
-}
-
-function normHttp(d) {
-  let p = String(d.path ?? d.url ?? '/').replace(/^[a-z]+:\/\/[^/?#]+/i, '');  // absolute-form request line
-  let q = d.query == null ? '' : typeof d.query === 'object' ? new URLSearchParams(d.query).toString() : String(d.query);
-  const i = p.indexOf('?');
-  if (i !== -1) { if (!q) q = p.slice(i + 1); p = p.slice(0, i); }
-  if (!p.startsWith('/')) p = '/' + p;
-  return {
-    ...d,
-    method: String(d.method || 'GET').toUpperCase().slice(0, 16),
-    path: p.slice(0, 1000),
-    query: q.replace(/^\?/, ''),
-    body: bodyToString(d.body),
-    userAgent: String(d.userAgent ?? d.headers?.['user-agent'] ?? ''),
-  };
-}
-
-function normLogin(d) {
-  const n = Number(d.attempt);
-  return { ...d, attempt: Number.isFinite(n) ? n : d.attempt, username: String(d.username ?? ''),
-           password: String(d.password ?? ''), success: d.success === true || d.success === 'true' };
-}
-
-const normCommand = d => ({ ...d, command: String(d.command ?? '') });
-
-// raw event -> { sink, event }
-function prepare(raw, now = Date.now()) {
-  const receivedAt = new Date(now).toISOString();
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { sink: 'rejected', event: { receivedAt, reason: 'event is not a JSON object', raw: clamp(raw) } };
-  }
-  const t0 = String(raw.type ?? '').trim(), type = ALIASES[t0] || t0, ip = cleanIp(raw.ip);
-  if (!ip || !type) {
-    return { sink: 'rejected', event: { receivedAt, reason: 'missing ip or type', raw: clamp(raw) } };
-  }
-  const d0 = raw.data && typeof raw.data === 'object' && !Array.isArray(raw.data) ? raw.data : {};
-  const data = type === 'http_request' ? normHttp(d0) : type === 'ssh_login' ? normLogin(d0)
-             : type === 'ssh_command' ? normCommand(d0) : d0;
-  return {
-    sink: KNOWN.has(type) ? 'events' : 'other',
-    event: {
-      time: cleanTime(raw.time, now),
-      receivedAt,
-      source: String(raw.source || (type === 'http_request' ? 'web' : type.startsWith('ssh') ? 'ssh' : 'unknown')).slice(0, 50),
-      ip, type, data: clamp(data),
-    },
-  };
-}
+connectMongo();
 
 // ---------- writing ----------
 function show(ev) {                                // one live line per event (handy for the demo)
@@ -128,6 +90,7 @@ function save(items, cb) {
   for (const { sink, event } of items) {
     (lines[sink] ||= []).push(JSON.stringify(event));
     counts[sink]++;
+    if (sink !== 'rejected') counts.byType[event.type] = (counts.byType[event.type] || 0) + 1;
     if (sink !== 'rejected') show(event);
   }
   const names = Object.keys(lines);
@@ -135,7 +98,10 @@ function save(items, cb) {
   if (!pending) return cb(null);
   names.forEach(n => sinks[n].write(lines[n].join('\n') + '\n', err => {
     if (err) failed = true;
-    if (--pending === 0) cb(failed ? new Error('write failed') : null);
+    if (--pending === 0) {
+      if (!failed) persistMongo(items.filter(item => item.sink !== 'rejected'));
+      cb(failed ? new Error('write failed') : null);
+    }
   }));
 }
 
@@ -147,7 +113,7 @@ const parseBatch = express.json({ limit: '10mb' });
 
 app.post('/event', auth, parse, (req, res) => {
   const item = prepare(req.body);
-  save([item], err => {
+  save(floodLimit(item), err => {
     if (err) return res.status(500).json({ error: 'Failed to write event' });
     if (item.sink === 'rejected') return res.status(202).json({ stored: 'rejected', reason: item.event.reason });
     res.sendStatus(204);
@@ -159,12 +125,51 @@ app.post('/events', auth, parseBatch, (req, res) => {
   if (!Array.isArray(req.body) || req.body.length > 5000) {
     return res.status(400).json({ error: 'Send a JSON array of up to 5000 events' });
   }
-  const items = req.body.map(e => prepare(e)), stored = { events: 0, other: 0, rejected: 0 };
+  const items = req.body.flatMap(e => floodLimit(prepare(e)));
+  const stored = { events: 0, other: 0, rejected: 0 };
   items.forEach(i => stored[i.sink]++);
-  save(items, err => (err ? res.status(500).json({ error: 'Failed to write events' }) : res.json({ received: items.length, stored })));
+  save(items, err => (err
+    ? res.status(500).json({ error: 'Failed to write events' })
+    : res.json({ received: req.body.length, stored })));
 });
 
-app.get('/health', (req, res) => res.json({ ok: true, written: counts }));
+app.get('/health', (req, res) => res.json({
+  ok: true,
+  written: { events: counts.events, other: counts.other, rejected: counts.rejected },
+  countsByType: counts.byType,
+  rejectedCount: counts.rejected,
+  mongoConnected: mongoose.connection.readyState === 1,
+}));
+
+app.get('/events/tail', auth, async (req, res) => {
+  const since = req.query.since;
+  const rawLimit = req.query.limit;
+  let limit = 500;
+  if (since !== undefined &&
+      (typeof since !== 'string' ||
+       !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(since) ||
+       !Number.isFinite(Date.parse(since)))) {
+    return res.status(400).json({ error: 'since must be an ISO timestamp' });
+  }
+  if (rawLimit !== undefined) {
+    if (typeof rawLimit !== 'string' || !/^\d+$/.test(rawLimit) ||
+        Number(rawLimit) < 1 || Number(rawLimit) > 500) {
+      return res.status(400).json({ error: 'limit must be between 1 and 500' });
+    }
+    limit = Number(rawLimit);
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({ error: 'MongoDB event store is unavailable' });
+  }
+  const filter = since ? { time: { $gte: new Date(since) } } : {};
+  const stored = await Event.find(filter).sort({ time: -1 }).limit(limit).lean();
+  const events = stored.map(({ _id, ...event }) => ({
+    ...event,
+    time: new Date(event.time).toISOString(),
+    receivedAt: new Date(event.receivedAt).toISOString(),
+  }));
+  return res.json({ events });
+});
 
 app.use((err, req, res, next) => {                 // bad JSON, body too large, ...
   console.error('Bad request:', err.type || err.message);

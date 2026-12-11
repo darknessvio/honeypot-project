@@ -1,114 +1,599 @@
 {
-  "totalEvents": 42,
-  "attackTypes": {
-    "SQL Injection": 14,
-    "Scanning": 16,
-    "Brute Force": 8,
-    "XSS": 4
+  "generatedAt": "2026-12-11T16:21:25.091Z",
+  "totalEvents": 11,
+  "skippedEvents": 0,
+  "services": {
+    "web": 9,
+    "ssh": 2
   },
-  "attackers": [
+  "uniqueIps": 3,
+  "benignVisitors": 0,
+  "firstEvent": "2026-12-11T12:00:00.000Z",
+  "lastEvent": "2026-12-11T12:01:01.000Z",
+  "attackTypes": {
+    "Scanning": 0,
+    "Sensitive File Probing": 0,
+    "SQL Injection": 0,
+    "NoSQL Injection": 1,
+    "XSS": 0,
+    "Path Traversal": 0,
+    "Brute Force": 0,
+    "SSH Command Execution": 1,
+    "Honeytoken Triggered": 1,
+    "Bot Trap Triggered": 1,
+    "Access Request Abuse": 3
+  },
+  "severityCounts": {
+    "Critical": 1,
+    "High": 0,
+    "Medium": 1,
+    "Low": 0
+  },
+  "botCounts": {
+    "bot": 1,
+    "human": 0,
+    "uncertain": 1
+  },
+  "multiVectorAttackers": 1,
+  "multiStageAttackers": 1,
+  "compromisedAttackers": 0,
+  "mitreSummary": [
     {
-      "ip": "10.10.1.5",
-      "score": 85,
-      "severity": "High",
-      "botOrHuman": "likely bot",
-      "attackTypes": [
-        "SQL Injection",
-        "Scanning"
-      ],
-      "mitre": [
-        "T1190",
-        "T1595"
-      ],
-      "firstSeen": "2026-12-03T18:01:10Z",
-      "lastSeen": "2026-12-03T18:04:22Z",
-      "timeline": [
-        {
-          "time": "2026-12-03T18:01:10Z",
-          "type": "Scanning",
-          "detail": "GET /robots.txt"
-        },
-        {
-          "time": "2026-12-03T18:02:15Z",
-          "type": "Scanning",
-          "detail": "GET /.env"
-        },
-        {
-          "time": "2026-12-03T18:04:22Z",
-          "type": "SQL Injection",
-          "detail": "GET /search?q=OR 1=1"
-        }
-      ]
+      "id": "T1190",
+      "name": "Exploit Public-Facing Application",
+      "tactic": "Initial Access",
+      "count": 4
     },
     {
-      "ip": "192.168.1.30",
-      "score": 55,
-      "severity": "Medium",
-      "botOrHuman": "likely human",
+      "id": "T1552",
+      "name": "Unsecured Credentials",
+      "tactic": "Credential Access",
+      "count": 1
+    },
+    {
+      "id": "T1595",
+      "name": "Active Scanning",
+      "tactic": "Reconnaissance",
+      "count": 1
+    },
+    {
+      "id": "T1059",
+      "name": "Command and Scripting Interpreter",
+      "tactic": "Execution",
+      "count": 1
+    }
+  ],
+  "eventsOverTime": [
+    {
+      "time": "2026-12-11T12:00:00.000Z",
+      "count": 9
+    },
+    {
+      "time": "2026-12-11T12:01:00.000Z",
+      "count": 2
+    }
+  ],
+  "topPaths": [
+    {
+      "path": "/staff-login",
+      "count": 1
+    }
+  ],
+  "topUsernames": [
+    {
+      "username": "root",
+      "count": 1
+    }
+  ],
+  "topPasswords": [
+    {
+      "password": "FAKE-BAIT-ONLY",
+      "count": 1
+    },
+    {
+      "password": "FAKE-SSH-PASSWORD",
+      "count": 1
+    }
+  ],
+  "attackers": [
+    {
+      "ip": "203.0.113.10",
+      "mergedIps": [
+        "203.0.113.11"
+      ],
+      "score": 100,
+      "severity": "Critical",
+      "botOrHuman": "likely bot",
+      "botScore": 13,
+      "botConfidence": "high",
+      "botEvidence": [
+        "Browser automation hints: webdriver",
+        "A hidden bot-trap field was filled",
+        "Known attack tool in user agent: sqlmap",
+        "9 actions within 10 seconds"
+      ],
+      "device": {
+        "os": "Linux",
+        "browser": "Chrome",
+        "automation": [
+          "webdriver"
+        ],
+        "fpHash": "fp-hash-a",
+        "timezone": "Europe/London",
+        "languages": [
+          "en-US",
+          "en"
+        ],
+        "screen": {
+          "width": 1440,
+          "height": 900,
+          "pixelRatio": 1
+        }
+      },
       "attackTypes": [
-        "Brute Force",
-        "SSH Command"
+        "NoSQL Injection",
+        "Honeytoken Triggered",
+        "Bot Trap Triggered",
+        "Access Request Abuse"
       ],
+      "detectionCounts": {
+        "NoSQL Injection": 1,
+        "Honeytoken Triggered": 1,
+        "Bot Trap Triggered": 1,
+        "Access Request Abuse": 3
+      },
       "mitre": [
-        "T1110",
-        "T1059"
+        "T1190",
+        "T1552",
+        "T1595"
       ],
-      "firstSeen": "2026-12-03T18:05:00Z",
-      "lastSeen": "2026-12-03T18:07:40Z",
+      "mitreDetails": [
+        {
+          "id": "T1190",
+          "name": "Exploit Public-Facing Application",
+          "tactic": "Initial Access"
+        },
+        {
+          "id": "T1552",
+          "name": "Unsecured Credentials",
+          "tactic": "Credential Access"
+        },
+        {
+          "id": "T1595",
+          "name": "Active Scanning",
+          "tactic": "Reconnaissance"
+        }
+      ],
+      "stage": "Credential Access",
+      "compromised": false,
+      "profile": "Multi-stage attacker",
+      "summary": "Multi-stage attacker: 203.0.113.10 (likely bot, using sqlmap) performed NoSQL Injection → Honeytoken Triggered → Bot Trap Triggered → Access Request Abuse in 7 s. Furthest stage: Credential Access. Risk: Critical (100/100).",
+      "recommendation": "Block this IP and review the full chain of attacks it combined.",
+      "risk": {
+        "score": 100,
+        "severity": "Critical",
+        "factors": [
+          {
+            "label": "NoSQL Injection (1 event)",
+            "points": 25
+          },
+          {
+            "label": "Honeytoken Triggered (1 event)",
+            "points": 25
+          },
+          {
+            "label": "Combined attacks: 4 different types",
+            "points": 24
+          },
+          {
+            "label": "Progression across 3 stages (Reconnaissance → Initial Access → Credential Access)",
+            "points": 20
+          },
+          {
+            "label": "Access Request Abuse (3 events)",
+            "points": 16
+          },
+          {
+            "label": "Bot Trap Triggered (1 event)",
+            "points": 10
+          },
+          {
+            "label": "Attack tool detected: sqlmap",
+            "points": 5
+          }
+        ]
+      },
+      "combined": {
+        "multiVector": true,
+        "multiStage": true,
+        "typeCount": 4,
+        "tactics": [
+          "Reconnaissance",
+          "Initial Access",
+          "Credential Access"
+        ],
+        "chain": [
+          "NoSQL Injection",
+          "Honeytoken Triggered",
+          "Bot Trap Triggered",
+          "Access Request Abuse"
+        ],
+        "chainText": "NoSQL Injection → Honeytoken Triggered → Bot Trap Triggered → Access Request Abuse",
+        "description": "Escalated through 3 stages (Reconnaissance → Initial Access → Credential Access) by combining 4 attack types."
+      },
+      "behavior": {
+        "eventCount": 9,
+        "durationSeconds": 7,
+        "requestsPerMinute": 77.1,
+        "peakBurst10s": 9,
+        "targets": {
+          "web": 9,
+          "ssh": 0
+        },
+        "topPaths": [
+          {
+            "path": "/staff-login",
+            "count": 1
+          }
+        ],
+        "userAgents": [
+          "sqlmap/1.7"
+        ],
+        "tools": [
+          "sqlmap"
+        ],
+        "toolName": "sqlmap",
+        "headerOrderHashes": [
+          "header-order-a"
+        ],
+        "loginAttempts": 0,
+        "loginSucceeded": false,
+        "usernamesTried": [],
+        "passwordsTried": 1,
+        "commands": [],
+        "reconCommands": 0,
+        "commandCategories": []
+      },
+      "firstSeen": "2026-12-11T12:00:00.000Z",
+      "lastSeen": "2026-12-11T12:00:07.000Z",
       "timeline": [
         {
-          "time": "2026-12-03T18:05:00Z",
-          "type": "Brute Force",
-          "detail": "SSH login failed (root)"
+          "time": "2026-12-11T12:00:00.000Z",
+          "detail": "header_fp",
+          "service": "web",
+          "type": "Activity"
         },
         {
-          "time": "2026-12-03T18:06:12Z",
-          "type": "Brute Force",
-          "detail": "SSH login accepted (root)"
+          "time": "2026-12-11T12:00:01.000Z",
+          "detail": "fingerprint",
+          "service": "web",
+          "type": "Activity"
         },
         {
-          "time": "2026-12-03T18:07:40Z",
-          "type": "SSH Command",
-          "detail": "cat /etc/passwd"
+          "time": "2026-12-11T12:00:02.000Z",
+          "detail": "POST /staff-login  [username%5B%24ne%5D=x&password=FAKE-BAIT-ONLY]",
+          "service": "web",
+          "type": "NoSQL Injection"
+        },
+        {
+          "time": "2026-12-11T12:00:02.100Z",
+          "detail": "bait_hit",
+          "service": "web",
+          "type": "Activity"
+        },
+        {
+          "time": "2026-12-11T12:00:03.000Z",
+          "detail": "honeytoken",
+          "service": "web",
+          "type": "Honeytoken Triggered"
+        },
+        {
+          "time": "2026-12-11T12:00:04.000Z",
+          "detail": "bot_trap",
+          "service": "web",
+          "type": "Bot Trap Triggered"
+        },
+        {
+          "time": "2026-12-11T12:00:05.000Z",
+          "detail": "access_request",
+          "service": "web",
+          "type": "Access Request Abuse"
+        },
+        {
+          "time": "2026-12-11T12:00:06.000Z",
+          "detail": "access_request",
+          "service": "web",
+          "type": "Access Request Abuse"
+        },
+        {
+          "time": "2026-12-11T12:00:07.000Z",
+          "detail": "access_request",
+          "service": "web",
+          "type": "Access Request Abuse"
         }
-      ]
+      ],
+      "timelineTruncated": 0
+    },
+    {
+      "ip": "198.51.100.40",
+      "mergedIps": [],
+      "score": 25,
+      "severity": "Medium",
+      "botOrHuman": "uncertain",
+      "botScore": 0,
+      "botConfidence": "low",
+      "botEvidence": [
+        "Not enough activity to tell"
+      ],
+      "device": {
+        "os": "Unknown",
+        "browser": "Unknown",
+        "automation": [],
+        "fpHash": "",
+        "timezone": "",
+        "languages": [],
+        "screen": {}
+      },
+      "attackTypes": [
+        "SSH Command Execution"
+      ],
+      "detectionCounts": {
+        "SSH Command Execution": 1
+      },
+      "mitre": [
+        "T1059"
+      ],
+      "mitreDetails": [
+        {
+          "id": "T1059",
+          "name": "Command and Scripting Interpreter",
+          "tactic": "Execution"
+        }
+      ],
+      "stage": "Execution",
+      "compromised": false,
+      "profile": "SSH intruder",
+      "summary": "SSH intruder: 198.51.100.40 (uncertain) performed SSH Command Execution in 1 s. Furthest stage: Execution. Risk: Medium (25/100).",
+      "recommendation": "Monitor this IP and rate-limit the endpoints it targeted.",
+      "risk": {
+        "score": 25,
+        "severity": "Medium",
+        "factors": [
+          {
+            "label": "SSH Command Execution (1 event)",
+            "points": 25
+          }
+        ]
+      },
+      "combined": {
+        "multiVector": false,
+        "multiStage": false,
+        "typeCount": 1,
+        "tactics": [
+          "Execution"
+        ],
+        "chain": [
+          "SSH Command Execution"
+        ],
+        "chainText": "SSH Command Execution",
+        "description": "Single attack type: SSH Command Execution."
+      },
+      "behavior": {
+        "eventCount": 2,
+        "durationSeconds": 1,
+        "requestsPerMinute": 120,
+        "peakBurst10s": 2,
+        "targets": {
+          "web": 0,
+          "ssh": 2
+        },
+        "topPaths": [],
+        "userAgents": [],
+        "tools": [],
+        "toolName": "unknown",
+        "headerOrderHashes": [],
+        "loginAttempts": 1,
+        "loginSucceeded": false,
+        "usernamesTried": [
+          "root"
+        ],
+        "passwordsTried": 1,
+        "commands": [
+          "whoami"
+        ],
+        "reconCommands": 1,
+        "commandCategories": []
+      },
+      "firstSeen": "2026-12-11T12:01:00.000Z",
+      "lastSeen": "2026-12-11T12:01:01.000Z",
+      "timeline": [
+        {
+          "time": "2026-12-11T12:01:00.000Z",
+          "detail": "SSH login attempt 1 as root failed",
+          "service": "ssh",
+          "type": "Activity"
+        },
+        {
+          "time": "2026-12-11T12:01:01.000Z",
+          "detail": "SSH command: whoami",
+          "service": "ssh",
+          "type": "SSH Command Execution"
+        }
+      ],
+      "timelineTruncated": 0
     }
   ],
   "recentEvents": [
     {
-      "time": "2026-12-03T18:07:40Z",
+      "time": "2026-12-11T12:01:01.000Z",
       "source": "ssh",
-      "ip": "192.168.1.30",
+      "ip": "198.51.100.40",
       "type": "ssh_command",
       "data": {
         "username": "root",
-        "command": "cat /etc/passwd"
+        "command": "whoami"
       }
     },
     {
-      "time": "2026-12-03T18:04:22Z",
-      "source": "web",
-      "ip": "10.10.1.5",
-      "type": "http_request",
+      "time": "2026-12-11T12:01:00.000Z",
+      "source": "ssh",
+      "ip": "198.51.100.40",
+      "type": "ssh_login",
       "data": {
-        "method": "GET",
-        "path": "/search",
-        "query": "q=OR 1=1",
-        "userAgent": "sqlmap/1.7",
-        "body": ""
+        "username": "root",
+        "password": "FAKE-SSH-PASSWORD",
+        "attempt": 1,
+        "success": false
       }
     },
     {
-      "time": "2026-12-03T18:02:15Z",
+      "time": "2026-12-11T12:00:07.000Z",
       "source": "web",
-      "ip": "10.10.1.5",
+      "ip": "203.0.113.10",
+      "type": "access_request",
+      "data": {
+        "item": "restricted-record-a",
+        "name": "Example Researcher",
+        "email": "researcher@example.test",
+        "institution": "Example Institute",
+        "reasonLength": 20,
+        "reason": "Historical research",
+        "sid": "derived-session-a"
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:06.000Z",
+      "source": "web",
+      "ip": "203.0.113.10",
+      "type": "access_request",
+      "data": {
+        "item": "restricted-record-a",
+        "name": "Example Researcher",
+        "email": "researcher@example.test",
+        "institution": "Example Institute",
+        "reasonLength": 20,
+        "reason": "Historical research",
+        "sid": "derived-session-a"
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:05.000Z",
+      "source": "web",
+      "ip": "203.0.113.10",
+      "type": "access_request",
+      "data": {
+        "item": "restricted-record-a",
+        "name": "Example Researcher",
+        "email": "researcher@example.test",
+        "institution": "Example Institute",
+        "reasonLength": 20,
+        "reason": "Historical research",
+        "sid": "derived-session-a"
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:04.000Z",
+      "source": "web",
+      "ip": "203.0.113.10",
+      "type": "bot_trap",
+      "data": {
+        "trap": "register_website",
+        "sid": "derived-session-a"
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:03.000Z",
+      "source": "web",
+      "ip": "203.0.113.10",
+      "type": "honeytoken",
+      "data": {
+        "token": "fake-api-key",
+        "path": "/api/v1/internal",
+        "via": "query",
+        "sid": "derived-session-a",
+        "fpHash": "fp-hash-a"
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:02.100Z",
+      "source": "web",
+      "ip": "203.0.113.10",
+      "type": "bait_hit",
+      "data": {
+        "bait": "staff-login",
+        "path": "/staff-login",
+        "method": "POST",
+        "sid": "derived-session-a"
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:02.000Z",
+      "source": "web",
+      "ip": "203.0.113.10",
       "type": "http_request",
       "data": {
-        "method": "GET",
-        "path": "/.env",
+        "method": "POST",
+        "path": "/staff-login",
         "query": "",
-        "userAgent": "Nikto/2.1.6",
-        "body": ""
+        "userAgent": "sqlmap/1.7",
+        "body": "username%5B%24ne%5D=x&password=FAKE-BAIT-ONLY",
+        "sid": "derived-session-a"
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:01.000Z",
+      "source": "web",
+      "ip": "203.0.113.11",
+      "type": "fingerprint",
+      "data": {
+        "sid": "derived-session-a",
+        "fpHash": "fp-hash-a",
+        "os": "Linux",
+        "browser": "Chrome",
+        "device": "desktop",
+        "automation": [
+          "webdriver"
+        ],
+        "screen": {
+          "width": 1440,
+          "height": 900,
+          "pixelRatio": 1
+        },
+        "timezone": "Europe/London",
+        "languages": [
+          "en-US",
+          "en"
+        ],
+        "webgl": {
+          "vendor": "Example GPU",
+          "renderer": "Example Renderer"
+        },
+        "canvasHash": "canvas-hash-a",
+        "behavior": {
+          "mouseMoves": 1,
+          "scrolls": 0,
+          "timeOnPage": 3
+        }
+      }
+    },
+    {
+      "time": "2026-12-11T12:00:00.000Z",
+      "source": "web",
+      "ip": "203.0.113.10",
+      "type": "header_fp",
+      "data": {
+        "sid": "derived-session-a",
+        "headerNames": [
+          "Host",
+          "User-Agent",
+          "Accept",
+          "Accept-Language",
+          "Sec-Fetch-Site",
+          "Sec-Fetch-Mode"
+        ],
+        "acceptLanguage": "en-US,en;q=0.9",
+        "acceptEncoding": "gzip, br",
+        "orderHash": "header-order-a"
       }
     }
   ]

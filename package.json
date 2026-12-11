@@ -10,7 +10,7 @@
     "dashboard": "node dashboard/dashboard.js",
     "analyze": "node analyze/analyze.js",
     "seed": "node web/seed.js",
-    "test": "node --test web/test/*.test.js"
+    "test": "node --test web/test/*.test.js logger/test/*.test.js"
   },
   "keywords": [],
   "author": "",

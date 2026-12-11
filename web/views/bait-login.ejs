@@ -1,0 +1,13 @@
+<%- include('partials/header', { title }) %>
+<main id="main-content" class="page-shell narrow-shell">
+  <header class="page-heading">
+    <p class="eyebrow">Repository staff</p>
+    <h1><%= title %></h1>
+  </header>
+  <form action="<%= action %>" method="post" class="form-card">
+    <div class="field"><label for="username">Staff ID</label><input id="username" name="username" type="text" required></div>
+    <div class="field"><label for="password">Password</label><input id="password" name="password" type="password" required></div>
+    <button class="button" type="submit">Continue</button>
+  </form>
+</main>
+<%- include('partials/footer') %>
