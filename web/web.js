@@ -7,6 +7,12 @@ const session = require("express-session");
 const MongoStore = require("connect-mongo");
 const { connect, disconnect, installGracefulShutdown, mongoose } = require("./db");
 const { sendEvent } = require("./log-event");
+const {
+  logFirstHeaderFingerprint,
+  rateLimitMiddleware: fingerprintRateLimit,
+  router: fingerprintRouter,
+  trackingSidMiddleware,
+} = require("./fingerprint");
 
 const app = express();
 const PORT = 8080;
@@ -20,6 +26,14 @@ app.set("trust proxy", trustedProxy);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
 app.use(helmet());
+app.use("/fp", fingerprintRateLimit);
+app.use("/fp", (req, res, next) => {
+  if (req.method === "POST" && !req.is("application/json")) {
+    return res.status(415).json({ error: "Fingerprint data must be JSON" });
+  }
+  next();
+});
+app.use("/fp", express.json({ limit: "8kb" }));
 app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 app.use(express.json({ limit: "32kb" }));
 
@@ -51,7 +65,10 @@ function logSafeQuery(req, queryString) {
   return changed ? query.toString() : queryString;
 }
 
+app.use(trackingSidMiddleware);
+
 app.use((req, res, next) => {
+  logFirstHeaderFingerprint(req);
   const rawQuery = req.originalUrl.includes("?")
     ? req.originalUrl.split("?")[1]
     : "";
@@ -77,6 +94,7 @@ app.use((req, res, next) => {
       query: queryString,
       userAgent: req.headers["user-agent"] || "",
       body: bodyString,
+      sid: req.trackingSid,
     },
   };
 
@@ -127,6 +145,7 @@ app.use((req, res, next) => {
   res.locals.csrfToken = req.session.csrfToken || null;
   next();
 });
+app.use("/fp", fingerprintRouter);
 app.use(require("./routes/access"));
 app.use(require("./routes/bait"));
 app.use(require("./routes/public"));

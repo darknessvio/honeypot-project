@@ -6,6 +6,8 @@
     <p>This notice explains the information used to provide accounts, preserve archive activity, and operate the public service.</p>
   </header>
   <section class="prose-panel">
+    <h2>Technical information</h2>
+    <p>The site records technical information, including IP addresses, browser details, and requests, for security research. A derived browser identifier and a limited passive fingerprint may also be used to compare visits. The site does not collect keystrokes or MAC addresses.</p>
     <h2>Account information</h2>
     <p>Registration stores a username, lowercase email address, password hash, role, and creation time in MongoDB. Passwords for real accounts are hashed with bcrypt and are not written to request event logs. Session identifiers are stored server-side in MongoDB; the browser receives an HTTP-only, same-site cookie that is marked secure when served over HTTPS.</p>
     <h2>Operational event records</h2>
