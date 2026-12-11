@@ -2,18 +2,24 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Honeypot SOC Dashboard</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <main class="dashboard-shell">
   <header class="topbar">
-    <div>
-      <h1>Honeypot Threat Monitor</h1>
-      <p class="subtitle">Live Cyber Threat Detection &amp; Telemetry (Auto-refresh: 3s)</p>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><span></span></div>
+      <div>
+        <p class="eyebrow">Security operations</p>
+        <h1>Threat Monitor</h1>
+        <p class="subtitle">Live honeypot telemetry</p>
+      </div>
     </div>
     <div class="actions">
-      <span id="last-updated" class="badge">Syncing...</span>
-      <a href="/report" class="btn">Download Report (.md)</a>
+      <div class="live-state"><span class="live-dot"></span><span id="last-updated">Syncing...</span></div>
+      <a href="/report" class="btn"><span aria-hidden="true">↓</span> Download report</a>
     </div>
   </header>
 
@@ -92,6 +98,7 @@
     </div>
   </section>
 
+  </main>
   <script src="app.js"></script>
 </body>
 </html>
