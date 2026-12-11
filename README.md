@@ -28,14 +28,33 @@ npm install
 
 For production, set `SESSION_SECRET` to a random value of at least 32 characters and configure a non-default `LOGGER_TOKEN`. Optional settings include `TRUST_XFF_ANYONE=1` (only for trusted lab simulations), `HONEYPOT_FAKE_API_KEY`, `HONEYPOT_FAKE_DB_PASSWORD`, `LOGGER_URL`, `LOGGER_PORT`, `LOGGER_QUIET`, and `MONGODB_URI`.
 
-## Run (one terminal each)
+## Running locally
+Start MongoDB:
+```bash
+docker run --name remnants-mongo -p 27017:27017 -d mongo
+npm install
+npm run manuscripts
+npm run seed
+```
+Reset all recorded data (requires confirmation):
+```bash
+npm run reset-data -- --yes
+```
+Start services in separate terminals:
 ```bash
 npm run logger
 npm run web
-npm run ssh
 npm run dashboard
-npm run analyze        # prints analysis of data/events.jsonl
-npm run analyze -- --report  # writes report.md
+npm run ssh
+```
+The dashboard starts empty. To display the explicit test fixture, set `DEMO_SAMPLE=1` only when starting the dashboard:
+```bash
+DEMO_SAMPLE=1 npm run dashboard
+```
+Analyze the live JSONL file with:
+```bash
+npm run analyze
+npm run analyze -- --report
 ```
 
 ## Git rules

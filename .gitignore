@@ -4,4 +4,5 @@ data/*.jsonl
 !data/sample-events-full.jsonl
 data/archive/
 data/manuscripts/*.txt
+data/manuscripts/manifest.json
 ssh/host.key
