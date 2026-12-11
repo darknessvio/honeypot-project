@@ -1,6 +1,15 @@
 let selectedIp = null;
 let latestAttackers = [];
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}
+
 // رسم أشرطة النسب (للأنواع ومستويات الخطورة)
 function renderBars(containerId, dataMap) {
   const container = document.getElementById(containerId);
@@ -17,8 +26,8 @@ function renderBars(containerId, dataMap) {
       return `
         <div class="bar-row">
           <div class="bar-meta">
-            <span>${label}</span>
-            <strong>${count}</strong>
+            <span>${escapeHtml(label)}</span>
+            <strong>${escapeHtml(count)}</strong>
           </div>
           <div class="bar-track">
             <div class="bar-fill" style="width: ${pct}%"></div>
@@ -42,7 +51,7 @@ function renderTimeline(attacker) {
     return;
   }
 
-  titleEl.textContent = `Timeline: ${attacker.ip} (${attacker.botOrHuman})`;
+  titleEl.textContent = `Timeline: ${attacker.ip} (${attacker.botOrHuman || "unknown profile"})`;
   hintEl.style.display = "none";
 
   const items = attacker.timeline || [];
@@ -50,8 +59,8 @@ function renderTimeline(attacker) {
     .map(
       (step) => `
       <li>
-        <strong>[${step.type}]</strong> ${step.detail}<br>
-        <small class="muted">${step.time}</small>
+        <strong>[${escapeHtml(step.type)}]</strong> ${escapeHtml(step.detail)}<br>
+        <small class="muted">${escapeHtml(step.time)}</small>
       </li>
     `
     )
@@ -75,10 +84,7 @@ function updateDashboard(stats) {
   renderBars("attack-types-chart", stats.attackTypes || {});
 
   // 2. حساب ورسم مخطط مستويات الخطورة
-  const sevCounts = { Low: 0, Medium: 0, High: 0, Critical: 0 };
-  attackers.forEach((a) => {
-    if (sevCounts[a.severity] !== undefined) sevCounts[a.severity]++;
-  });
+  const sevCounts = stats.severityCounts || { Low: 0, Medium: 0, High: 0, Critical: 0 };
   renderBars("severity-chart", sevCounts);
 
   // 3. تعبئة جدول المهاجمين
@@ -88,12 +94,12 @@ function updateDashboard(stats) {
       const isSelected = a.ip === selectedIp ? "selected" : "";
       return `
         <tr class="${isSelected}" data-ip="${a.ip}">
-          <td><strong>${a.ip}</strong></td>
-          <td>${a.score}</td>
-          <td><span class="badge sev-${a.severity}">${a.severity}</span></td>
-          <td><span class="badge">${a.botOrHuman}</span></td>
-          <td>${(a.attackTypes || []).join(", ")}</td>
-          <td>${(a.mitre || []).join(", ")}</td>
+          <td><strong>${escapeHtml(a.ip)}</strong></td>
+          <td>${escapeHtml(a.score)}</td>
+          <td><span class="badge sev-${escapeHtml(a.severity)}">${escapeHtml(a.severity)}</span></td>
+          <td><span class="badge">${escapeHtml(a.botOrHuman)}</span></td>
+          <td>${(a.attackTypes || []).map(escapeHtml).join(", ")}</td>
+          <td>${(a.mitre || []).map(escapeHtml).join(", ")}</td>
         </tr>
       `;
     })
@@ -105,7 +111,9 @@ function updateDashboard(stats) {
       selectedIp = row.getAttribute("data-ip");
       const found = latestAttackers.find((item) => item.ip === selectedIp);
       renderTimeline(found);
-      updateDashboard(stats);
+      tbody.querySelectorAll("tr").forEach((item) => {
+        item.classList.toggle("selected", item === row);
+      });
     });
   });
 
@@ -125,11 +133,11 @@ function updateDashboard(stats) {
         : "";
       return `
         <tr>
-          <td>${ev.time || ""}</td>
-          <td>${ev.source || ""}</td>
-          <td>${ev.ip || ""}</td>
-          <td>${ev.type || ""}</td>
-          <td><code>${detail}</code></td>
+          <td>${escapeHtml(ev.time)}</td>
+          <td>${escapeHtml(ev.source)}</td>
+          <td>${escapeHtml(ev.ip)}</td>
+          <td>${escapeHtml(ev.type)}</td>
+          <td><code>${escapeHtml(detail)}</code></td>
         </tr>
       `;
     })
