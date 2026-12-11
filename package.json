@@ -13,7 +13,7 @@
     "reset-data": "node scripts/reset-data.js",
     "seed": "node web/seed.js",
     "test-access": "node scripts/test-access-login.js",
-    "test": "node --test web/test/*.test.js logger/test/*.test.js"
+    "test": "node --test web/test/*.test.js logger/test/*.test.js dashboard/test/*.test.js"
   },
   "keywords": [],
   "author": "",

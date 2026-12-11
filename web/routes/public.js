@@ -4,6 +4,7 @@ const express = require('express');
 const { mongoose } = require('../db');
 const Item = require('../models/Item');
 const Section = require('../models/Section');
+const { coverUrlFor } = require('../gutenberg-cover');
 const { strictInput } = require('../strict-input');
 
 const router = express.Router();
@@ -15,10 +16,14 @@ router.get('/', async (req, res) => {
     Item.find({ access: mongoose.trusted({ $ne: 'restricted' }) })
       .sort({ createdAt: -1, title: 1 })
       .limit(6)
-      .select('slug title author year summary section access')
+      .select('slug title author year summary section access coverUrl source')
       .lean(),
   ]);
-  res.render('home', { title: 'Repository of Remnants', sections, featured });
+  res.render('home', {
+    title: 'Repository of Remnants',
+    sections,
+    featured: featured.map(item => ({ ...item, coverUrl: coverUrlFor(item) })),
+  });
 });
 
 function collectionSlug(value) {
@@ -26,9 +31,9 @@ function collectionSlug(value) {
 }
 
 router.get('/collections', async (req, res) => {
-  const items = await Item.find({ section: 'classic-manuscripts', access: 'public' })
-    .select('title author year summary tags slug')
-    .lean();
+  const items = (await Item.find({ section: 'classic-manuscripts', access: 'public' })
+    .select('title author year summary tags slug coverUrl source')
+    .lean()).map(item => ({ ...item, coverUrl: coverUrlFor(item) }));
   const grouped = new Map();
   for (const item of items) {
     for (const name of item.tags || []) {
@@ -42,9 +47,9 @@ router.get('/collections', async (req, res) => {
 });
 
 router.get('/collections/:slug', async (req, res) => {
-  const items = await Item.find({ section: 'classic-manuscripts', access: 'public' })
-    .select('title author year summary tags slug')
-    .lean();
+  const items = (await Item.find({ section: 'classic-manuscripts', access: 'public' })
+    .select('title author year summary tags slug coverUrl source')
+    .lean()).map(item => ({ ...item, coverUrl: coverUrlFor(item) }));
   const grouped = new Map();
   for (const item of items) {
     for (const name of item.tags || []) {
@@ -67,8 +72,14 @@ router.get('/privacy', (req, res) => {
   res.render('privacy', { title: 'Privacy Notice' });
 });
 
-router.get('/request-access', (req, res) => {
-  res.render('request-access', { title: 'Request Access' });
+router.get('/request-access', async (req, res) => {
+  const records = req.user
+    ? await Item.find({ access: 'restricted' })
+      .sort({ title: 1 })
+      .select('title author year summary _id')
+      .lean()
+    : [];
+  res.render('request-access', { title: 'Request Access', records });
 });
 
 module.exports = router;

@@ -55,6 +55,7 @@ async function main() {
         origin: work.origin,
         file: work.file,
         sourceUrl: `https://www.gutenberg.org/ebooks/${work.gutenbergId}`,
+        coverUrl: `https://www.gutenberg.org/cache/epub/${work.gutenbergId}/pg${work.gutenbergId}.cover.medium.jpg`,
         summary: work.summary,
       });
       console.log(`Downloaded ${work.title}`);

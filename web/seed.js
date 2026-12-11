@@ -317,6 +317,7 @@ function loadManuscripts() {
       chapters,
       access: 'public',
       source: `${gutenbergSource}: ${entry.sourceUrl}`,
+      coverUrl: entry.coverUrl || `https://www.gutenberg.org/cache/epub/${entry.gutenbergId}/pg${entry.gutenbergId}.cover.medium.jpg`,
       tags: [entry.collection],
     });
   }

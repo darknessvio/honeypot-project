@@ -36,8 +36,26 @@ function emptyStats() {
   };
 }
 
+function getStatsSince(filePath, since) {
+  const engine = require(ANALYZE_MODULE);
+  if (typeof engine.analyzeEvents !== "function") throw new Error("Analysis engine cannot filter events.");
+  const events = [];
+  for (const line of fs.readFileSync(filePath, "utf8").split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const event = JSON.parse(line);
+      if (Date.parse(event.time) > since) events.push(event);
+    } catch {
+      continue;
+    }
+  }
+  const stats = engine.analyzeEvents(events);
+  stats.empty = stats.totalEvents === 0;
+  return stats;
+}
+
 // دالة لجلب الإحصائيات (من محرك Team 2 إن وجد، أو من الملف التجريبي)
-function getCurrentStats() {
+function getCurrentStats(since = null) {
   const useDemo = process.env.DEMO_SAMPLE === "1";
   const filePath = useDemo ? DEMO_EVENTS_FILE : EVENTS_FILE;
   const lineCount = countJsonlLines(filePath);
@@ -45,6 +63,7 @@ function getCurrentStats() {
   if (!fs.existsSync(ANALYZE_MODULE)) return emptyStats();
   const engine = require(ANALYZE_MODULE);
   if (typeof engine.analyze !== "function") return emptyStats();
+  if (since !== null) return getStatsSince(filePath, since);
   const stats = engine.analyze(filePath);
   stats.empty = false;
   stats.totalEvents = lineCount;
@@ -80,7 +99,11 @@ app.use(express.static(path.join(__dirname, "public")));
 // API: إرجاع الإحصائيات بصيغة JSON
 app.get("/api/stats", (req, res) => {
   try {
-    const stats = getCurrentStats();
+    const since = req.query.since;
+    if (since !== undefined && (typeof since !== "string" || Number.isNaN(Date.parse(since)))) {
+      return res.status(400).json({ error: "Invalid view start time" });
+    }
+    const stats = getCurrentStats(since === undefined ? null : Date.parse(since));
     res.json(stats);
   } catch (err) {
     res.status(500).json({ error: "Failed to load stats", details: err.message });
@@ -101,6 +124,10 @@ app.get("/report", (req, res) => {
 });
 
 // الاستماع على 127.0.0.1 فقط لحماية لوحة التحكم كما هو متفق عليه
-app.listen(PORT, "127.0.0.1", () => {
-  console.log(`Dashboard running privately on http://127.0.0.1:${PORT}`);
-});
+if (require.main === module) {
+  app.listen(PORT, "127.0.0.1", () => {
+    console.log(`Dashboard running privately on http://127.0.0.1:${PORT}`);
+  });
+}
+
+module.exports = { app, getCurrentStats, getStatsSince };

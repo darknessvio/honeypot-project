@@ -209,6 +209,21 @@ a { color: var(--gold-bright); }
 .card > p:last-child { color: var(--paper-soft); }
 
 .record-card { display: flex; flex-direction: column; }
+.book-cover {
+  display: block;
+  width: 112px;
+  height: 160px;
+  margin-bottom: 14px;
+  object-fit: cover;
+  background: var(--ink);
+}
+.book-record { display: flex; align-items: flex-start; gap: 18px; }
+.book-record .book-cover { flex: 0 0 112px; margin: 0; }
+.password-panel { padding: 18px; }
+.password-panel summary { width: fit-content; list-style: none; }
+.password-panel summary::-webkit-details-marker { display: none; }
+.password-panel[open] summary { margin-bottom: 16px; }
+.password-panel .account-password-form { margin-top: 0; }
 .access-label,
 .status-label {
   width: fit-content;

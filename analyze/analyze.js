@@ -16,6 +16,9 @@ const BASE_POINTS = {
   'NoSQL Injection': 25,
   'XSS': 15,
   'Path Traversal': 20,
+  'Command Injection': 25,
+  'SSRF': 25,
+  'XXE': 25,
   'Brute Force': 20,
   'SSH Command Execution': 25,
   'Honeytoken Triggered': 25,
@@ -32,6 +35,8 @@ const MITRE = { // Person 4: double-check these at attack.mitre.org
   'Scanning': { id: 'T1595', name: 'Active Scanning', tactic: 'Reconnaissance' },
   'Sensitive File Probing': { id: 'T1595.003', name: 'Active Scanning: Wordlist Scanning', tactic: 'Reconnaissance' },
   'SQL Injection': T1190, 'NoSQL Injection': T1190, 'XSS': T1190, 'Path Traversal': T1190,
+  'Command Injection': { id: 'T1059', name: 'Command and Scripting Interpreter', tactic: 'Execution' },
+  'SSRF': T1190, 'XXE': T1190,
   'Brute Force': { id: 'T1110', name: 'Brute Force', tactic: 'Credential Access' },
   'SSH Command Execution': { id: 'T1059', name: 'Command and Scripting Interpreter', tactic: 'Execution' },
   'Honeytoken Triggered': T1552,
@@ -53,6 +58,19 @@ const RULES = {
   'XSS': [/<\s*\/?\s*script/i, /\bon(error|load|click|mouseover|focus|toggle)\s*=/i, /javascript\s*:/i, /<\s*(img|svg|iframe|body|video|audio|details)\b[^>]*>/i,
     /\b(alert|prompt|confirm)\s*\(/i, /document\.(cookie|location|write)/i],
   'Path Traversal': [/\.\.[\/\\]/, /(%2e|\.){2}(%2f|%5c)/i, /\/etc\/(passwd|shadow|hosts|group)\b/i, /\b(boot|win)\.ini\b/i, /\/proc\/self\//i],
+  'Command Injection': [
+    /(?:;|&&|\|\||\|)\s*(?:cat|id|whoami|uname|wget|curl|nc|bash|sh|powershell)\b/i,
+    /`[^`]+`|\$\([^)]*\)/,
+    /\b(?:bash|sh|cmd(?:\.exe)?|powershell)\s+-c\b/i,
+  ],
+  'SSRF': [
+    /(?:https?|gopher|file):\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|169\.254\.169\.254|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})(?:[:/]|$)/i,
+    /\bmetadata\.google\.internal\b/i,
+  ],
+  'XXE': [
+    /<!DOCTYPE[\s\S]{0,200}\b(?:SYSTEM|ENTITY)\b/i,
+    /<!ENTITY\s+\w+\s+(?:SYSTEM|PUBLIC)\s+["'](?:file|https?):/i,
+  ],
 };
 const SENSITIVE = [ // checked against the request path only
   /(^|\/)\.env(\.|$)/i, /\.(zip|tar|tgz|gz|bak|old|sql|swp|7z|rar)$/i, /(^|\/)\.(git|svn|hg|htaccess|htpasswd|ds_store)/i,
@@ -67,7 +85,13 @@ const OFFENSIVE_TOOLS = [ // [name, user-agent regex, kind]  kind 'scan' also co
 ];
 const SCRIPTED_UA = /^(curl|wget|python-requests|python-urllib|go-http-client|libwww-perl|okhttp|java|axios|node-fetch|httpie|aiohttp|scrapy)/i;
 const LOGIN_PATH = /^\/(login|admin|phpmyadmin)\/?$/i;
-const isSitePath = p => p === '/' || /^\/(login|admin|search|download)\/?$/.test(p) || /^\/(section|item|assets)\//.test(p);
+const isSitePath = p => p === '/' ||
+  /^\/(login|register|logout|search|download|about|privacy|request-access|account|collections|style\.css|favicon\.ico)\/?$/.test(p) ||
+  /^\/(collections|section|item|assets|fp)\//.test(p) ||
+  /^\/access\/request\/?$/.test(p) ||
+  /^\/account\/(?:password|bookmarks\/[^/]+\/remove)\/?$/.test(p) ||
+  /^\/item\/[^/]+\/bookmark\/?$/.test(p) ||
+  /^\/js\/fp\.js$/.test(p);
 
 const CMD_CATEGORIES = [ // each category an attacker touches adds 15 points (max 30)
   ['Credential access', /\/etc\/(passwd|shadow)|\.ssh\/|id_rsa|\.bash_history|\.aws|\.env\b/i],

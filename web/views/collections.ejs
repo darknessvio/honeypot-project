@@ -15,6 +15,7 @@
       <div class="card-grid">
         <% detail.items.forEach(item => { %>
           <article class="card record-card">
+            <% if (item.coverUrl) { %><img class="book-cover" src="<%= item.coverUrl %>" alt="Cover of <%= item.title %>" loading="lazy"><% } %>
             <p class="card-kicker"><%= item.author %><% if (item.year) { %> · <%= item.year %><% } %></p>
             <h3><a href="/item/<%= encodeURIComponent(item.slug) %>"><%= item.title %></a></h3>
             <p><%= item.summary %></p>

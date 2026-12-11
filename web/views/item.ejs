@@ -4,6 +4,7 @@
   <article class="reader">
     <header class="reader-heading">
       <p class="eyebrow"><%= section ? section.name : 'Archive record' %></p>
+      <% if (item.coverUrl) { %><img class="book-cover" src="<%= item.coverUrl %>" alt="Cover of <%= item.title %>" loading="lazy"><% } %>
       <h1><%= item.title %></h1>
       <p class="byline"><%= item.author %><% if (item.year) { %> <span aria-hidden="true">·</span> <%= item.year %><% } %></p>
       <p class="reader-summary"><%= item.summary %></p>

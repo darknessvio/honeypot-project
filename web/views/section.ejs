@@ -10,7 +10,8 @@
   <% if (items.length) { %>
     <div class="record-list">
       <% items.forEach(item => { %>
-        <article class="card record-row">
+        <article class="card record-row book-record">
+          <% if (item.coverUrl) { %><img class="book-cover" src="<%= item.coverUrl %>" alt="Cover of <%= item.title %>" loading="lazy"><% } %>
           <div>
             <p class="card-kicker"><%= item.author %><% if (item.year) { %> · <%= item.year %><% } %></p>
             <h2><a href="/item/<%= encodeURIComponent(item.slug) %>"><%= item.title %></a></h2>
@@ -18,7 +19,7 @@
           </div>
           <div class="record-aside">
             <% if (item.access === 'restricted') { %>
-              <span class="access-label">Restricted - request access</span>
+              <span class="access-label">Classified document</span>
               <a class="quiet-link" href="/access/request?item=<%= encodeURIComponent(item._id) %>">Request access <span aria-hidden="true">→</span></a>
             <% } else { %>
               <% if (item.access === 'members') { %><span class="access-label">Members</span><% } %>

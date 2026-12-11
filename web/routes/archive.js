@@ -5,6 +5,7 @@ const { mongoose } = require('../db');
 const Bookmark = require('../models/Bookmark');
 const Item = require('../models/Item');
 const Section = require('../models/Section');
+const { coverUrlFor } = require('../gutenberg-cover');
 const { ensureCsrfToken, requireCsrf, validateRequestInput } = require('../security');
 const { strictInput } = require('../strict-input');
 const { requireLogin } = require('../middleware/auth');
@@ -99,15 +100,19 @@ router.get('/section/:slug', async (req, res) => {
   const listingFilter = {
     section: section.slug,
   };
-  const [total, items] = await Promise.all([
+  const [total, foundItems] = await Promise.all([
     Item.countDocuments(listingFilter),
     Item.find(listingFilter)
       .sort({ title: 1 })
       .skip((page - 1) * PAGE_SIZE)
       .limit(PAGE_SIZE)
-      .select('slug title author year summary access')
+      .select('slug title author year summary access coverUrl source')
       .lean(),
   ]);
+  const items = foundItems.map(item => ({
+    ...item,
+    coverUrl: item.access === 'restricted' ? '' : coverUrlFor(item),
+  }));
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   res.render('section', {
     title: section.name,
@@ -120,7 +125,8 @@ router.get('/section/:slug', async (req, res) => {
 });
 
 router.get('/item/:slug', async (req, res) => {
-  const item = await Item.findOne({ slug: req.params.slug }).lean();
+  const foundItem = await Item.findOne({ slug: req.params.slug }).lean();
+  const item = foundItem && { ...foundItem, coverUrl: coverUrlFor(foundItem) };
   if (!item || item.access === 'restricted') {
     return res.status(404).render('error', {
       title: 'Record not found',

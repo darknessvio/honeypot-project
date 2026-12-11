@@ -40,8 +40,8 @@
       <p class="quiet-note">You have not saved any records yet.</p>
     <% } %>
   </section>
-  <section class="prose-panel">
-    <h2>Change password</h2>
+  <details class="prose-panel password-panel">
+    <summary class="button">Change password</summary>
     <form action="/account/password" method="post" class="account-password-form">
       <input type="hidden" name="_csrf" value="<%= csrfToken || '' %>">
       <div class="field">
@@ -59,6 +59,6 @@
       </div>
       <button class="button" type="submit">Update password</button>
     </form>
-  </section>
+  </details>
 </main>
 <%- include('partials/footer') %>
