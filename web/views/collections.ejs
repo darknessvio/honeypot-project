@@ -5,27 +5,33 @@
     <h1>Collections</h1>
     <p>Read across the repository through themes that connect works, ideas, and records.</p>
   </header>
-  <% collections.forEach(collection => { %>
-    <section class="content-section collection-section" id="<%= collection.slug %>">
+  <% if (detail) { %>
+    <section class="content-section collection-section">
       <div class="section-heading">
         <p class="eyebrow">Collection</p>
-        <h2><%= collection.name %></h2>
-        <p><%= collection.description %></p>
+        <h2><%= detail.name %></h2>
+        <p><%= detail.items.length %> manuscript<%= detail.items.length === 1 ? '' : 's' %></p>
       </div>
-      <% if (collection.items.length) { %>
-        <div class="card-grid">
-          <% collection.items.forEach(item => { %>
-            <article class="card record-card">
-              <p class="card-kicker"><%= item.author %><% if (item.year) { %> · <%= item.year %><% } %></p>
-              <h3><a href="/item/<%= encodeURIComponent(item.slug) %>"><%= item.title %></a></h3>
-              <p><%= item.summary %></p>
-            </article>
-          <% }) %>
-        </div>
-      <% } else { %>
-        <p class="quiet-note">Records in this collection are being prepared.</p>
-      <% } %>
+      <div class="card-grid">
+        <% detail.items.forEach(item => { %>
+          <article class="card record-card">
+            <p class="card-kicker"><%= item.author %><% if (item.year) { %> · <%= item.year %><% } %></p>
+            <h3><a href="/item/<%= encodeURIComponent(item.slug) %>"><%= item.title %></a></h3>
+            <p><%= item.summary %></p>
+          </article>
+        <% }) %>
+      </div>
     </section>
-  <% }) %>
+  <% } else { %>
+    <div class="card-grid">
+      <% collections.forEach(collection => { %>
+        <article class="card record-card">
+          <p class="card-kicker">Manuscript collection</p>
+          <h2><a href="/collections/<%= encodeURIComponent(collection.slug) %>"><%= collection.name %></a></h2>
+          <p><strong><%= collection.items.length %></strong> manuscript<%= collection.items.length === 1 ? '' : 's' %></p>
+        </article>
+      <% }) %>
+    </div>
+  <% } %>
 </main>
 <%- include('partials/footer') %>

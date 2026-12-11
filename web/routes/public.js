@@ -1,7 +1,6 @@
 'use strict';
 
 const express = require('express');
-const { collections } = require('../data');
 const { mongoose } = require('../db');
 const Item = require('../models/Item');
 const Section = require('../models/Section');
@@ -22,20 +21,42 @@ router.get('/', async (req, res) => {
   res.render('home', { title: 'Repository of Remnants', sections, featured });
 });
 
+function collectionSlug(value) {
+  return String(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
 router.get('/collections', async (req, res) => {
-  const slugs = [...new Set(collections.flatMap(collection => collection.itemSlugs))];
-  const items = await Item.find({
-    slug: mongoose.trusted({ $in: slugs }),
-    access: mongoose.trusted({ $ne: 'restricted' }),
-  })
-    .select('slug title author year summary access')
+  const items = await Item.find({ section: 'classic-manuscripts', access: 'public' })
+    .select('title author year summary tags slug')
     .lean();
-  const itemBySlug = new Map(items.map(item => [item.slug, item]));
-  const grouped = collections.map(collection => ({
-    ...collection,
-    items: collection.itemSlugs.map(slug => itemBySlug.get(slug)).filter(Boolean),
-  }));
-  res.render('collections', { title: 'Collections', collections: grouped });
+  const grouped = new Map();
+  for (const item of items) {
+    for (const name of item.tags || []) {
+      const key = collectionSlug(name);
+      if (!key) continue;
+      if (!grouped.has(key)) grouped.set(key, { slug: key, name, items: [] });
+      grouped.get(key).items.push(item);
+    }
+  }
+  res.render('collections', { title: 'Collections', collections: [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name)), detail: null });
+});
+
+router.get('/collections/:slug', async (req, res) => {
+  const items = await Item.find({ section: 'classic-manuscripts', access: 'public' })
+    .select('title author year summary tags slug')
+    .lean();
+  const grouped = new Map();
+  for (const item of items) {
+    for (const name of item.tags || []) {
+      const key = collectionSlug(name);
+      if (!key) continue;
+      if (!grouped.has(key)) grouped.set(key, { slug: key, name, items: [] });
+      grouped.get(key).items.push(item);
+    }
+  }
+  const detail = grouped.get(req.params.slug) || null;
+  if (!detail) return res.status(404).render('error', { title: 'Collection not found', message: 'The requested manuscript collection is not available.' });
+  res.render('collections', { title: detail.name, collections: [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name)), detail });
 });
 
 router.get('/about', (req, res) => {

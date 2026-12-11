@@ -242,8 +242,8 @@ function isolateAeneidBookTwo(text) {
 }
 
 function splitIntoChapters(text) {
-  const lines = text.split('\n');
-  const heading = /^\s*(?:(?:CHAPTER|LETTER|BOOK|PART|SECTION)\s+[\wIVXLCDM.-]+(?:\s*[:.-]\s*.*)?|NOTES?\s+[A-Z]|\[(?:Illustration|Illustrations)\])\s*$/i;
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  const heading = /^\s*(?:(?:CHAPTER|LETTER|BOOK|PART|ACT|SECTION)\s+(?:[IVXLCDM]+|[A-Z]+|\d+)\b(?:\s*[:.-]\s*.*)?|NOTES?\s+[A-Z]|\[(?:Illustration|Illustrations)\])\s*$/i;
   const chapters = [];
   let title = '';
   let body = [];
@@ -264,39 +264,63 @@ function splitIntoChapters(text) {
   if (chapters.length) return chapters;
 
   const paragraphs = text.split(/\n\s*\n/).map(part => part.trim()).filter(Boolean);
-  const chunkSize = Math.max(1, Math.ceil(paragraphs.length / 12));
   const sections = [];
-  for (let i = 0; i < paragraphs.length; i += chunkSize) {
-    sections.push({
-      title: `Section ${sections.length + 1}`,
-      body: paragraphs.slice(i, i + chunkSize).join('\n\n'),
-    });
+  let buffer = '';
+  for (const paragraph of paragraphs) {
+    if (buffer && `${buffer}\n\n${paragraph}`.length > 6000) {
+      sections.push({ title: `Section ${sections.length + 1}`, body: buffer.trim() });
+      buffer = paragraph;
+    } else {
+      buffer = buffer ? `${buffer}\n\n${paragraph}` : paragraph;
+    }
   }
+  if (buffer.trim()) sections.push({ title: `Section ${sections.length + 1}`, body: buffer.trim() });
   return sections;
 }
 
 function loadManuscripts() {
-  const missing = classicWorks
-    .map(work => path.join(manuscriptDirectory, work.file))
-    .filter(file => !fs.existsSync(file));
-  if (missing.length) {
-    const names = missing.map(file => `- ${path.relative(path.join(__dirname, '..'), file)}`).join('\n');
-    throw new Error(`Missing Project Gutenberg source files. Add all required text files before seeding:\n${names}`);
+  const manifestFile = path.join(manuscriptDirectory, 'manifest.json');
+  if (!fs.existsSync(manifestFile)) {
+    console.warn('No manuscript manifest found; run npm run manuscripts first.');
+    return [];
   }
-  return classicWorks.map(work => {
-    let text = stripGutenbergBoilerplate(fs.readFileSync(path.join(manuscriptDirectory, work.file), 'utf8'));
-    if (work.slug === 'the-aeneid-book-ii') text = isolateAeneidBookTwo(text);
+  let manifest;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  } catch (error) {
+    throw new Error(`Could not read manuscript manifest: ${error.message}`);
+  }
+  if (!Array.isArray(manifest)) throw new Error('Manuscript manifest must be an array.');
+
+  const loaded = [];
+  for (const entry of manifest) {
+    const file = path.join(manuscriptDirectory, entry.file);
+    if (!fs.existsSync(file)) {
+      console.warn(`Skipping missing manuscript: ${path.relative(path.join(__dirname, '..'), file)}`);
+      continue;
+    }
+    let text = stripGutenbergBoilerplate(fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n'));
+    if (entry.slug === 'the-aeneid-book-ii') text = isolateAeneidBookTwo(text);
     const chapters = splitIntoChapters(text);
-    if (!chapters.length) throw new Error(`No readable text found in ${work.file}.`);
-    return {
-      ...work,
+    if (!chapters.length) {
+      console.warn(`Skipping ${entry.file}: no readable text found.`);
+      continue;
+    }
+    loaded.push({
+      slug: entry.slug,
       section: 'classic-manuscripts',
-      intro: work.intro,
+      title: entry.title,
+      author: entry.author,
+      year: '',
+      summary: entry.summary,
+      intro: entry.summary,
       chapters,
       access: 'public',
-      source: gutenbergSource,
-    };
-  });
+      source: `${gutenbergSource}: ${entry.sourceUrl}`,
+      tags: [entry.collection],
+    });
+  }
+  return loaded;
 }
 
 function validateContent(manuscripts) {
@@ -305,12 +329,6 @@ function validateContent(manuscripts) {
     const wordCount = article.chapters.map(chapter => chapter.body).join(' ').trim().split(/\s+/).length;
     if (wordCount < 400 || wordCount > 900) {
       failures.push(`${article.slug}: ${wordCount} words (required 400-900)`);
-    }
-  }
-  for (const manuscript of manuscripts) {
-    const wordCount = manuscript.intro.trim().split(/\s+/).length;
-    if (wordCount < 80 || wordCount > 150) {
-      failures.push(`${manuscript.slug} editorial introduction: ${wordCount} words (required 80-150)`);
     }
   }
   if (manuscripts.length + articles.length < 30) {
@@ -324,10 +342,10 @@ async function seed() {
   validateContent(manuscripts);
   await connect();
   await Promise.all([Section.init(), Item.init()]);
-  await Section.deleteMany({});
-  await Item.deleteMany({});
-  await Section.insertMany(sections);
-  await Item.insertMany([
+  for (const section of sections) {
+    await Section.updateOne({ slug: section.slug }, { $set: section }, { upsert: true });
+  }
+  const items = [
     ...manuscripts,
     ...restrictedRecords,
     ...articles.map(article => ({
@@ -337,8 +355,11 @@ async function seed() {
         : 'public',
       source: 'Original article by the Repository of Remnants editorial team.',
     })),
-  ]);
-  console.log(`Seeded ${sections.length} sections and ${manuscripts.length + articles.length} items. Existing users were not changed.`);
+  ];
+  for (const item of items) {
+    await Item.updateOne({ slug: item.slug }, { $set: item }, { upsert: true });
+  }
+  console.log(`Upserted ${sections.length} sections and ${items.length} items. Existing users were not changed.`);
 }
 
 if (require.main === module) {

@@ -33,17 +33,24 @@
       <% } else if (item.access === 'members') { %>
         <p class="quiet-note"><a class="quiet-link" href="/login?next=<%= encodeURIComponent(`/item/${item.slug}`) %>">Log in</a> to bookmark this record.</p>
       <% } %>
-      <div class="chapter-list">
-        <% item.chapters.forEach((chapter, index) => { %>
+      <% if (item.chapters && item.chapters.length) { %>
+        <% const chapter = item.chapters[typeof chapterIndex === 'number' ? chapterIndex : 0]; %>
+        <div class="chapter-list">
           <section class="chapter">
-            <p class="chapter-number">Section <%= index + 1 %></p>
+            <p class="chapter-number">Section <%= (typeof chapterIndex === 'number' ? chapterIndex : 0) + 1 %> of <%= item.chapters.length %></p>
             <h2><%= chapter.title %></h2>
             <% chapter.body.split(/\n\s*\n/).filter(paragraph => paragraph.trim()).forEach(paragraph => { %>
               <p><%= paragraph.trim() %></p>
             <% }) %>
           </section>
-        <% }) %>
-      </div>
+        </div>
+        <% const activeChapter = typeof chapterIndex === 'number' ? chapterIndex : 0; %>
+        <nav class="chapter-navigation" aria-label="Chapter navigation">
+          <% if (activeChapter > 0) { %><a class="quiet-link" href="/item/<%= encodeURIComponent(item.slug) %>?chapter=<%= activeChapter - 1 %>">← Previous chapter</a><% } %>
+          <% if (activeChapter < item.chapters.length - 1) { %><a class="quiet-link" href="/item/<%= encodeURIComponent(item.slug) %>?chapter=<%= activeChapter + 1 %>">Next chapter →</a><% } %>
+        </nav>
+      <% } %>
+      <% if (item.source) { %><p class="source-line">Source: <%= item.source %></p><% } %>
     <% } %>
   </article>
 </main>

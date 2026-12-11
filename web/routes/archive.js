@@ -109,7 +109,14 @@ router.get('/section/:slug', async (req, res) => {
       .lean(),
   ]);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  res.render('section', { title: section.name, section, items, page, pages });
+  res.render('section', {
+    title: section.name,
+    section,
+    items,
+    page,
+    pages,
+    manuscriptCount: section.slug === 'classic-manuscripts' ? total : null,
+  });
 });
 
 router.get('/item/:slug', async (req, res) => {
@@ -127,12 +134,19 @@ router.get('/item/:slug', async (req, res) => {
   const bookmarked = isMember
     ? Boolean(await Bookmark.exists({ userId: res.locals.currentUser.id, itemId: item._id }))
     : false;
+  const chapterParam = typeof req.query.chapter === 'string' && /^\d+$/.test(req.query.chapter)
+    ? Number(req.query.chapter)
+    : 0;
+  const chapterIndex = item.chapters.length
+    ? Math.min(Math.max(chapterParam, 0), item.chapters.length - 1)
+    : 0;
   res.render('item', {
     title: item.title,
     item,
     section,
     isGated,
     bookmarked,
+    chapterIndex,
   });
 });
 

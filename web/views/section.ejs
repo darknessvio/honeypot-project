@@ -5,6 +5,7 @@
     <p class="eyebrow">Archive section</p>
     <h1><%= section.name %></h1>
     <p><%= section.blurb %></p>
+    <% if (typeof manuscriptCount === 'number') { %><p><strong><%= manuscriptCount %> manuscript<%= manuscriptCount === 1 ? '' : 's' %></strong> available</p><% } %>
   </header>
   <% if (items.length) { %>
     <div class="record-list">
