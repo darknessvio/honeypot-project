@@ -7,6 +7,7 @@ const session = require("express-session");
 const MongoStore = require("connect-mongo");
 const { connect, disconnect, installGracefulShutdown, mongoose } = require("./db");
 const { sendEvent } = require("./log-event");
+const { prepareRequestLog } = require("./request-log");
 const {
   logFirstHeaderFingerprint,
   rateLimitMiddleware: fingerprintRateLimit,
@@ -37,51 +38,11 @@ app.use("/fp", express.json({ limit: "8kb" }));
 app.use(express.urlencoded({ extended: false, limit: "32kb" }));
 app.use(express.json({ limit: "32kb" }));
 
-const privateFields = new Set([
-  "password", "confirmpassword", "currentpassword", "newpassword", "email",
-  "csrf", "csrftoken", "_csrf",
-]);
-const isRealAccountPath = pathname =>
-  ["/register", "/login", "/logout"].includes(pathname) || pathname === "/account" || pathname.startsWith("/account/");
-
-function redactSensitiveValues(value) {
-  if (Array.isArray(value)) return value.map(redactSensitiveValues);
-  if (!value || typeof value !== "object") return value;
-  return Object.fromEntries(Object.entries(value)
-    .filter(([key]) => !privateFields.has(key.toLowerCase()))
-    .map(([key, child]) => [key, redactSensitiveValues(child)]));
-}
-
-function logSafeQuery(req, queryString) {
-  if (!isRealAccountPath(req.path)) return queryString;
-  const query = new URLSearchParams(queryString);
-  let changed = false;
-  for (const key of query.keys()) {
-    if (privateFields.has(key.toLowerCase())) {
-      query.delete(key);
-      changed = true;
-    }
-  }
-  return changed ? query.toString() : queryString;
-}
-
 app.use(trackingSidMiddleware);
 
 app.use((req, res, next) => {
   logFirstHeaderFingerprint(req);
-  const rawQuery = req.originalUrl.includes("?")
-    ? req.originalUrl.split("?")[1]
-    : "";
-  const queryString = logSafeQuery(req, rawQuery);
-
-  const body = req.body && ["POST", "PUT", "PATCH"].includes(req.method) &&
-    isRealAccountPath(req.path)
-    ? redactSensitiveValues(req.body)
-    : req.body;
-  const bodyString =
-    body && Object.keys(body).length > 0
-      ? JSON.stringify(body)
-      : "";
+  const { query: queryString, body: bodyString } = prepareRequestLog(req);
 
   const eventPayload = {
     time: new Date().toISOString(),

@@ -13,18 +13,20 @@ Web and Network Programming course project. Node.js. Lab network only. Never exp
 | C6 | Attack simulator | `simulate/simulate.sh` | - | 1 | Person 5 |
 
 ## Fake site
-**Repository of Remnants** - a small fake digital library (sections: Cybersecurity, Classic Books, Linux Documentation, Research Papers).
-Catalog is a fixed fake list in `web/data.js` (no database). Pages: `/`, `/section/<name>`, `/item/<id>`, `/search?q=`, `/login`, `/admin`.
-Bait: `/.env`, `/backup.zip`, `/robots.txt`, `/phpmyadmin`. Input is only logged, never executed or stored. Logins always fail.
+**Repository of Remnants** - a digital library with public, member, and restricted records. MongoDB stores the catalogue and accounts; restricted records have an access-request form.
+Bait routes return fixed fake responses. Submitted input is never executed, and fake credentials are only logged on bait routes. Browser fingerprinting is passive, excludes keystrokes and MAC addresses, and is described on `/privacy`.
 
-Flow: attack -> web.js / ssh.js -> POST /event -> logger.js -> data/events.jsonl -> analyze.js -> dashboard.js -> browser.
+Flow: attack -> web.js / ssh.js -> POST /event -> logger.js -> `data/events.jsonl` and MongoDB `events` -> analyze.js -> dashboard.js -> browser.
 
 ## Setup
 ```bash
 git clone <repo-url>
 cd honeypot-project
-npm install express ssh2     # first person only, then commit package.json; others run: npm install
+npm install
+# Start a local MongoDB service, or set MONGODB_URI to your MongoDB connection string.
 ```
+
+For production, set `SESSION_SECRET` to a random value of at least 32 characters and configure a non-default `LOGGER_TOKEN`. Optional settings include `TRUST_XFF_ANYONE=1` (only for trusted lab simulations), `HONEYPOT_FAKE_API_KEY`, `HONEYPOT_FAKE_DB_PASSWORD`, `LOGGER_URL`, `LOGGER_PORT`, `LOGGER_QUIET`, and `MONGODB_URI`.
 
 ## Run (one terminal each)
 ```bash
@@ -33,6 +35,7 @@ npm run web
 npm run ssh
 npm run dashboard
 npm run analyze        # prints analysis of data/events.jsonl
+npm run analyze -- --report  # writes report.md
 ```
 
 ## Git rules

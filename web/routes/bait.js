@@ -101,7 +101,6 @@ router.get('/xmlrpc.php', (req, res) => {
 
 router.get('/robots.txt', (req, res, next) => {
   if (req.path !== '/robots.txt') return next();
-  sendEvent(req, 'bait_hit', { bait: 'robots.txt', path: req.path, method: req.method });
   res.type('text/plain').send([
     'User-agent: *',
     'Disallow: /admin',

@@ -9,18 +9,34 @@ const path = require('path');
 const DEFAULT_FILE = path.join(__dirname, '..', 'data', 'events.jsonl');
 
 // ---------- scoring rules (also written in shared/contract.md) ----------
-const BASE_POINTS = { 'Scanning': 10, 'Sensitive File Probing': 10, 'SQL Injection': 25, 'XSS': 15, 'Path Traversal': 20, 'Brute Force': 20, 'SSH Command Execution': 25 };
+const BASE_POINTS = {
+  'Scanning': 10,
+  'Sensitive File Probing': 10,
+  'SQL Injection': 25,
+  'NoSQL Injection': 25,
+  'XSS': 15,
+  'Path Traversal': 20,
+  'Brute Force': 20,
+  'SSH Command Execution': 25,
+  'Honeytoken Triggered': 25,
+  'Bot Trap Triggered': 10,
+  'Access Request Abuse': 15,
+};
 const SEVERITY = [['Critical', 80], ['High', 50], ['Medium', 25], ['Low', 0]]; // score >= min
 const BRUTE_MIN = 3;            // login attempts from one IP = brute force
 const SCAN_PATHS = 5;           // this many different non-site paths ...
 const SCAN_WINDOW_MS = 60000;   // ... inside this window = scanning
 const T1190 = { id: 'T1190', name: 'Exploit Public-Facing Application', tactic: 'Initial Access' };
+const T1552 = { id: 'T1552', name: 'Unsecured Credentials', tactic: 'Credential Access' };
 const MITRE = { // Person 4: double-check these at attack.mitre.org
   'Scanning': { id: 'T1595', name: 'Active Scanning', tactic: 'Reconnaissance' },
   'Sensitive File Probing': { id: 'T1595.003', name: 'Active Scanning: Wordlist Scanning', tactic: 'Reconnaissance' },
-  'SQL Injection': T1190, 'XSS': T1190, 'Path Traversal': T1190,
+  'SQL Injection': T1190, 'NoSQL Injection': T1190, 'XSS': T1190, 'Path Traversal': T1190,
   'Brute Force': { id: 'T1110', name: 'Brute Force', tactic: 'Credential Access' },
   'SSH Command Execution': { id: 'T1059', name: 'Command and Scripting Interpreter', tactic: 'Execution' },
+  'Honeytoken Triggered': T1552,
+  'Bot Trap Triggered': { id: 'T1595', name: 'Active Scanning', tactic: 'Reconnaissance' },
+  'Access Request Abuse': T1190,
 };
 const TACTIC_ORDER = ['Reconnaissance', 'Initial Access', 'Credential Access', 'Execution']; // attack progression
 const TYPES = Object.keys(BASE_POINTS);
@@ -29,6 +45,11 @@ const TYPES = Object.keys(BASE_POINTS);
 const RULES = {
   'SQL Injection': [/'\s*(or|and)\s*['"(\d]/i, /\b(or|and)\s+\d+\s*=\s*\d+/i, /\bunion\b[\s\S]{0,40}\bselect\b/i, /\bselect\b[\s\S]{1,60}\bfrom\b/i,
     /['"]\s*(--|#|\/\*)/, /\b(sleep|benchmark|pg_sleep)\s*\(|waitfor\s+delay/i, /;\s*(drop|insert|update|delete)\b/i, /information_schema|xp_cmdshell/i],
+  'NoSQL Injection': [
+    /\$(?:ne|gt|gte|lt|lte|where|regex|in|nin|or|and|exists)\b/i,
+    /[\w.-]+\[\$(?:ne|gt|gte|lt|lte|where|regex)\]/i,
+    /["']\$(?:ne|gt|gte|lt|lte|where|regex)\s*["']\s*:/i,
+  ],
   'XSS': [/<\s*\/?\s*script/i, /\bon(error|load|click|mouseover|focus|toggle)\s*=/i, /javascript\s*:/i, /<\s*(img|svg|iframe|body|video|audio|details)\b[^>]*>/i,
     /\b(alert|prompt|confirm)\s*\(/i, /document\.(cookie|location|write)/i],
   'Path Traversal': [/\.\.[\/\\]/, /(%2e|\.){2}(%2f|%5c)/i, /\/etc\/(passwd|shadow|hosts|group)\b/i, /\b(boot|win)\.ini\b/i, /\/proc\/self\//i],
@@ -101,9 +122,14 @@ function creds(ev) { // username / password tried (SSH login or web login form)
 }
 function detectContent(ev) { // SQLi, XSS, traversal, sensitive files in one web request
   const d = ev.data, p = safeDecode(d.path), found = [];
-  const hay = [p, safeDecode(d.query), safeDecode(d.body)].join(' '), raw = [d.path, d.query, d.body].join(' ');
+  const isHttp = ev.type === 'http_request';
+  const submitted = ev.type === 'access_request'
+    ? [d.name, d.email, d.institution, d.reason]
+    : [];
+  const hay = [p, safeDecode(d.query), safeDecode(d.body), ...submitted.map(safeDecode)].join(' ');
+  const raw = [d.path, d.query, d.body, ...submitted].join(' ');
   for (const [type, rules] of Object.entries(RULES)) if (rules.some(r => r.test(hay) || r.test(raw))) found.push(type);
-  if (SENSITIVE.some(r => r.test(p))) found.push('Sensitive File Probing');
+  if (isHttp && SENSITIVE.some(r => r.test(p))) found.push('Sensitive File Probing');
   return found;
 }
 
@@ -112,6 +138,19 @@ function classifyBot(evs, gaps, tools, cmds, logins) {
   const evidence = []; let s = 0;
   const add = (pts, msg) => { s += pts; evidence.push(msg); };
   const web = evs.filter(e => e.type === 'http_request'), uas = [...new Set(web.map(e => String(e.data.userAgent || '')))];
+  const fingerprints = evs.filter(e => e.type === 'fingerprint').map(e => e.data);
+  const automation = [...new Set(fingerprints.flatMap(fp => Array.isArray(fp.automation) ? fp.automation : []))];
+  if (automation.some(hint => /webdriver|headless|phantom|nightmare/i.test(hint))) {
+    add(4, `Browser automation hints: ${automation.join(', ')}`);
+  }
+  if (!fingerprints.length && new Set(web.map(e => e.data.path)).size >= 5) {
+    add(3, 'Many pages requested without a JavaScript fingerprint');
+  }
+  if (evs.some(e => e.type === 'bot_trap')) add(4, 'A hidden bot-trap field was filled');
+  const behavior = fingerprints.map(fp => fp.behavior || {});
+  if (behavior.some(b => Number(b.mouseMoves) >= 5 || Number(b.scrolls) >= 2 || Number(b.timeOnPage) >= 15)) {
+    add(-2, 'Mouse or scroll activity and time on page resemble human browsing');
+  }
   if (tools.size) add(4, `Known attack tool in user agent: ${[...tools.keys()].join(', ')}`);
   const scripted = uas.find(u => SCRIPTED_UA.test(u));
   if (scripted && !tools.size) add(1, `Scripted HTTP client (${clip(scripted, 30)})`);
@@ -138,17 +177,83 @@ function classifyBot(evs, gaps, tools, cmds, logins) {
   return { botOrHuman, botScore: s, botConfidence: Math.abs(s) >= 6 ? 'high' : Math.abs(s) >= 3 ? 'medium' : 'low', botEvidence: evidence, peakBurst10s: peak };
 }
 
-// ---------- one attacker (all events of one IP) ----------
-function analyzeIp(ip, evs) {
+function identifyTool(evs) {
+  const web = evs.filter(e => e.type === 'http_request');
+  const userAgents = web.map(e => String(e.data.userAgent || ''));
+  const signatures = [
+    ['sqlmap', /\bsqlmap\b/i],
+    ['nikto', /\bnikto\b/i],
+    ['nmap', /\bnmap\b/i],
+    ['gobuster', /\bgobuster\b/i],
+    ['curl', /\bcurl\/|\bcurl\b/i],
+    ['python-requests', /\bpython-requests\b/i],
+  ];
+  for (const [tool, pattern] of signatures) {
+    if (userAgents.some(agent => pattern.test(agent))) return tool;
+  }
+  const headerFingerprints = evs.filter(e => e.type === 'header_fp').map(e => e.data);
+  const browserOrder = headerFingerprints.some(fp => {
+    const names = Array.isArray(fp.headerNames) ? fp.headerNames.map(name => String(name).toLowerCase()) : [];
+    return Boolean(fp.orderHash) &&
+      (names.some(name => name.startsWith('sec-fetch-')) ||
+       (names.includes('sec-ch-ua') && names.includes('accept-language')));
+  });
+  if (browserOrder || userAgents.some(agent => /mozilla\/|firefox\/|chrome\/|safari\//i.test(agent))) {
+    return 'browser';
+  }
+  const pythonOrder = headerFingerprints.some(fp => {
+    const names = Array.isArray(fp.headerNames) ? fp.headerNames.map(name => String(name).toLowerCase()) : [];
+    return Boolean(fp.orderHash) && names.includes('accept-encoding') &&
+      names.includes('accept') && names.includes('connection') &&
+      names.indexOf('accept-encoding') < names.indexOf('accept');
+  });
+  if (pythonOrder) return 'python-requests';
+  const curlOrder = headerFingerprints.some(fp => {
+    const names = Array.isArray(fp.headerNames) ? fp.headerNames.map(name => String(name).toLowerCase()) : [];
+    return Boolean(fp.orderHash) && names.includes('host') && names.includes('user-agent') &&
+      names.includes('accept') && !names.includes('accept-language');
+  });
+  if (curlOrder) return 'curl';
+  return 'unknown';
+}
+
+function deviceProfile(evs) {
+  const fp = evs.find(e => e.type === 'fingerprint')?.data || {};
+  return {
+    os: fp.os || 'Unknown',
+    browser: fp.browser || 'Unknown',
+    automation: Array.isArray(fp.automation) ? fp.automation : [],
+    fpHash: fp.fpHash || '',
+    timezone: fp.timezone || '',
+    languages: Array.isArray(fp.languages) ? fp.languages : [],
+    screen: fp.screen || {},
+  };
+}
+
+// ---------- one attacker (events connected by IP, sid, or fingerprint hash) ----------
+function analyzeIp(ips, evs) {
   evs.sort((a, b) => a.t - b.t);
-  const tags = evs.map(() => new Set()), tools = new Map();
+  const ip = ips[0];
+  const tags = evs.map(() => new Set()), tools = new Map(), accessRequestIdx = [];
   evs.forEach((ev, i) => {
     if (ev.type === 'http_request') {
       detectContent(ev).forEach(t => tags[i].add(t));
       const tool = OFFENSIVE_TOOLS.find(([, re]) => re.test(String(ev.data.userAgent || '')));
       if (tool) { tools.set(tool[0], tool[2]); if (tool[2] === 'scan') tags[i].add('Scanning'); }
     } else if (ev.type === 'ssh_command') tags[i].add('SSH Command Execution');
+    else if (ev.type === 'honeytoken') tags[i].add('Honeytoken Triggered');
+    else if (ev.type === 'bot_trap') tags[i].add('Bot Trap Triggered');
+    else if (ev.type === 'access_request') {
+      accessRequestIdx.push(i);
+      detectContent(ev).forEach(t => tags[i].add(t));
+    }
   });
+  for (let index = 2; index < accessRequestIdx.length; index++) {
+    const recent = accessRequestIdx.slice(index - 2, index + 1);
+    if (evs[recent[2]].t - evs[recent[0]].t <= 10 * 60 * 1000) {
+      recent.forEach(eventIndex => tags[eventIndex].add('Access Request Abuse'));
+    }
+  }
   // scanning by behaviour: many different non-site paths in a short window
   const odd = []; evs.forEach((ev, i) => { if (ev.type === 'http_request' && !isSitePath(ev.data.path || '')) odd.push(i); });
   const win = new Map(); let lo = 0, scanning = false;
@@ -181,6 +286,10 @@ function analyzeIp(ip, evs) {
   if (success) factors.push(failsBefore ? { label: `SSH login succeeded after ${failsBefore} failed attempt${failsBefore > 1 ? 's' : ''}`, points: 20 } : { label: 'SSH login succeeded', points: 10 });
   if (cats.size) factors.push({ label: `High-risk SSH activity: ${[...cats].join(', ')}`, points: Math.min(30, 15 * cats.size) });
   if (tools.size) factors.push({ label: `Attack tool detected: ${[...tools.keys()].join(', ')}`, points: 5 });
+  const honeytokenFloor = counts['Honeytoken Triggered']
+    ? Math.max(0, 50 - factors.reduce((sum, factor) => sum + factor.points, 0))
+    : 0;
+  if (honeytokenFloor) factors.push({ label: 'Honeytoken severity minimum (High)', points: honeytokenFloor });
   factors.sort((a, b) => b.points - a.points);
   const score = Math.min(100, factors.reduce((s, f) => s + f.points, 0)), severity = sevOf(score);
 
@@ -201,22 +310,30 @@ function analyzeIp(ip, evs) {
       : chain.length > 1 ? `Combined ${chain.length} attack types within one stage (${tactics[0]}).` : `Single attack type: ${chain[0]}.`,
   };
   const web = evs.filter(e => e.type === 'http_request'), pathCount = {}, uaCount = {}, users = new Set(), pwds = new Set();
+  const ssh = evs.filter(e => e.raw.source === 'ssh' || e.type.startsWith('ssh_'));
+  const toolName = identifyTool(evs);
+  const headerOrderHashes = [...new Set(evs
+    .filter(e => e.type === 'header_fp' && e.data.orderHash)
+    .map(e => e.data.orderHash))];
   web.forEach(e => { inc(pathCount, e.data.path || '/'); if (e.data.userAgent) inc(uaCount, clip(e.data.userAgent, 80)); });
   evs.forEach(e => { const c = creds(e); if (c) { if (c.u) users.add(c.u); if (c.p) pwds.add(c.p); } });
   const behavior = {
     eventCount: evs.length, durationSeconds: Math.round(dur), requestsPerMinute: +(evs.length / (Math.max(dur, 1) / 60)).toFixed(1), peakBurst10s: bot.peakBurst10s,
-    targets: { web: web.length, ssh: evs.length - web.length }, topPaths: toList(pathCount, 5, 'path'), userAgents: Object.keys(uaCount).slice(0, 3), tools: [...tools.keys()],
+    targets: { web: evs.filter(e => e.raw.source === 'web' || e.type === 'http_request').length, ssh: ssh.length },
+    topPaths: toList(pathCount, 5, 'path'), userAgents: Object.keys(uaCount).slice(0, 3),
+    tools: [...tools.keys()], toolName, headerOrderHashes,
     loginAttempts: loginIdx.length, loginSucceeded: compromised, usernamesTried: [...users].slice(0, 5), passwordsTried: pwds.size,
     commands: [...new Set(cmds.map(c => clip(c.data.command, 80)))].slice(0, 10), reconCommands: reconCmds, commandCategories: [...cats],
   };
-  const summary = `${profile}: ${ip} (${bot.botOrHuman}${tools.size ? ', using ' + [...tools.keys()].join(', ') : ''}) performed ${chainText} in ${fmtDur(dur)}. ` +
+  const summary = `${profile}: ${ip} (${bot.botOrHuman}${toolName !== 'unknown' ? ', using ' + toolName : ''}) performed ${chainText} in ${fmtDur(dur)}. ` +
     `Furthest stage: ${stage}${compromised ? '; logged in over SSH' : ''}. Risk: ${severity} (${score}/100).`;
   const timeline = [];
-  evs.forEach((ev, i) => { const d = describe(ev), base = { time: ev.raw.time, detail: d, service: ev.type === 'http_request' ? 'web' : 'ssh' };
+  evs.forEach((ev, i) => { const d = describe(ev), base = { time: ev.raw.time, detail: d, service: ev.raw.source === 'ssh' ? 'ssh' : 'web' };
     if (tags[i].size) tags[i].forEach(t => timeline.push({ ...base, type: t })); else timeline.push({ ...base, type: 'Activity' }); });
   const mitreDetails = []; chain.forEach(t => { if (!mitreDetails.some(m => m.id === MITRE[t].id)) mitreDetails.push({ ...MITRE[t] }); });
   return {
-    ip, score, severity, botOrHuman: bot.botOrHuman, botScore: bot.botScore, botConfidence: bot.botConfidence, botEvidence: bot.botEvidence,
+    ip, mergedIps: ips.slice(1), score, severity, botOrHuman: bot.botOrHuman, botScore: bot.botScore, botConfidence: bot.botConfidence, botEvidence: bot.botEvidence,
+    device: deviceProfile(evs),
     attackTypes: chain, detectionCounts: counts, mitre: mitreDetails.map(m => m.id), mitreDetails, stage, compromised, profile, summary,
     recommendation: severity === 'Critical' && !compromised ? 'Block this IP and review the full chain of attacks it combined.' : RECOMMENDATION[severity], risk: { score, severity, factors }, combined, behavior,
     firstSeen: evs[0].raw.time, lastSeen: evs[evs.length - 1].raw.time, timeline: timeline.slice(0, 100), timelineTruncated: Math.max(0, timeline.length - 100),
@@ -227,9 +344,41 @@ function analyzeIp(ip, evs) {
 function analyzeEvents(events, skippedLines = 0) {
   const evs = []; let skipped = skippedLines;
   events.forEach(e => { const n = normalize(e); n ? evs.push(n) : skipped++; });
-  const byIp = new Map(); evs.forEach(e => { if (!byIp.has(e.ip)) byIp.set(e.ip, []); byIp.get(e.ip).push(e); });
+  const parent = new Map();
+  const find = ip => {
+    if (!parent.has(ip)) parent.set(ip, ip);
+    if (parent.get(ip) !== ip) parent.set(ip, find(parent.get(ip)));
+    return parent.get(ip);
+  };
+  const union = (left, right) => {
+    const rootLeft = find(left), rootRight = find(right);
+    if (rootLeft !== rootRight) parent.set(rootRight, rootLeft);
+  };
+  const identityOwners = new Map();
+  evs.forEach(ev => {
+    find(ev.ip);
+    for (const [kind, value] of [['sid', ev.data.sid], ['fpHash', ev.data.fpHash]]) {
+      if (typeof value !== 'string' || !value) continue;
+      const identity = `${kind}:${value}`;
+      if (identityOwners.has(identity)) union(ev.ip, identityOwners.get(identity));
+      else identityOwners.set(identity, ev.ip);
+    }
+  });
+  const grouped = new Map();
+  evs.forEach(ev => {
+    const root = find(ev.ip);
+    if (!grouped.has(root)) grouped.set(root, { ips: new Set(), events: [] });
+    const group = grouped.get(root);
+    group.ips.add(ev.ip);
+    group.events.push(ev);
+  });
   const attackers = []; let benign = 0;
-  for (const [ip, list] of byIp) { const a = analyzeIp(ip, list); a ? attackers.push(a) : benign++; }
+  for (const group of grouped.values()) {
+    const ips = [...group.ips].sort();
+    const a = analyzeIp(ips, group.events);
+    if (a) attackers.push(a);
+    else benign += ips.length;
+  }
   attackers.sort((a, b) => b.score - a.score || a.ip.localeCompare(b.ip));
 
   const attackTypes = Object.fromEntries(TYPES.map(t => [t, 0])), severityCounts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
@@ -240,13 +389,16 @@ function analyzeEvents(events, skippedLines = 0) {
   });
   const paths = {}, users = {}, pwds = {}, perMinute = {}, services = { web: 0, ssh: 0 };
   evs.forEach(e => {
-    if (e.type === 'http_request') { services.web++; inc(paths, e.data.path || '/'); } else services.ssh++;
+    if (e.type === 'http_request') inc(paths, e.data.path || '/');
+    if (e.raw.source === 'web' || e.type === 'http_request') services.web++;
+    else if (e.raw.source === 'ssh' || e.type.startsWith('ssh_')) services.ssh++;
     const c = creds(e); if (c) { if (c.u) inc(users, c.u); if (c.p) inc(pwds, c.p); }
     inc(perMinute, new Date(e.t - (e.t % 60000)).toISOString());
   });
   const times = evs.map(e => e.t);
   return {
-    generatedAt: new Date().toISOString(), totalEvents: evs.length, skippedEvents: skipped, services, uniqueIps: byIp.size, benignVisitors: benign,
+    generatedAt: new Date().toISOString(), totalEvents: evs.length, skippedEvents: skipped, services,
+    uniqueIps: new Set(evs.map(e => e.ip)).size, benignVisitors: benign,
     firstEvent: evs.length ? new Date(Math.min(...times)).toISOString() : null, lastEvent: evs.length ? new Date(Math.max(...times)).toISOString() : null,
     attackTypes, severityCounts, botCounts, multiVectorAttackers: attackers.filter(a => a.combined.multiVector).length,
     multiStageAttackers: attackers.filter(a => a.combined.multiStage).length, compromisedAttackers: attackers.filter(a => a.compromised).length,
@@ -291,6 +443,9 @@ function buildReport(s) {
       `- **Bot or human (${a.botConfidence} confidence):** ${a.botEvidence.join('; ')}`,
       `- **Activity:** ${b.eventCount} events in ${fmtDur(b.durationSeconds)} (${b.requestsPerMinute}/min, peak ${b.peakBurst10s} in 10 s); web ${b.targets.web}, SSH ${b.targets.ssh}`);
     if (b.tools.length) L.push(`- **Tools:** ${b.tools.join(', ')}`);
+    L.push(`- **Identified client:** ${b.toolName || 'unknown'}`);
+    L.push(`- **Device:** ${a.device.os} / ${a.device.browser}; ${a.device.automation.join(', ') || 'no automation hints'}`);
+    if (a.mergedIps.length) L.push(`- **Merged IPs:** ${a.mergedIps.join(', ')}`);
     if (b.loginAttempts) L.push(`- **Logins:** ${b.loginAttempts} attempts, ${b.passwordsTried} different passwords, usernames: ${b.usernamesTried.join(', ') || '-'}`);
     if (b.commands.length) L.push(`- **SSH commands:** ${b.commands.map(c => '`' + c.replace(/`/g, "'") + '`').join(', ')}`);
     L.push(`- **Recommendation:** ${a.recommendation}`, '', '| Risk factor | Points |', '|---|---|', ...a.risk.factors.map(f => `| ${cell(f.label)} | +${f.points} |`), '',
