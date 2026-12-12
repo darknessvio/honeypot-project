@@ -138,11 +138,7 @@ shared/      event format (contract.md)
 data/        event files and manuscript texts
 ```
 
-## Team
 
-| Name | Role | GitHub |
-|---|---|---|
-| | | |
 
 ## Credits
 
