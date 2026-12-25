@@ -2,6 +2,8 @@
 
 A honeypot disguised as a digital archive. Visitors see a normal library of classic manuscripts. Behind the scenes, every request and login attempt is recorded, analyzed and shown on a live dashboard.
 <img width="1920" height="1080" alt="20261215020008" src="https://github.com/user-attachments/assets/c3999590-1544-4e4f-8a2a-a2c8c9de1cb6" />
+
+
 <img width="1920" height="1080" alt="20261215020032" src="https://github.com/user-attachments/assets/5c7b10c1-6674-4678-9e4d-31e4439ddce7" />
 
 ## The idea
